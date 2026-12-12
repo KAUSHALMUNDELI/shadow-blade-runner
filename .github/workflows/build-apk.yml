@@ -1,4 +1,4 @@
-name: Build Signed Android APK
+name: Build Android APK
 
 on:
   push:
@@ -25,7 +25,20 @@ jobs:
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/35.0.0" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;35.0.0" "platforms;android-35"
 
       - name: Install dependencies
         run: |
@@ -38,50 +51,62 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Add Android platform & lock landscape
+      - name: Initialize & sync Capacitor Android with landscape lock
         run: |
-          npx cap add android
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q 'android:screenOrientation="landscape"' "$MANIFEST"; then
-            sed -i 's/<activity /<activity android:screenOrientation="landscape" /' "$MANIFEST"
+          if [ ! -d android ]; then
+            npx cap add android
           fi
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q 'android:screenOrientation="landscape"' "$MANIFEST"; then
+            sed -i 's/<activity\b/<activity android:screenOrientation="landscape"/' "$MANIFEST"
+          fi
+          npx cap sync android
 
-      - name: Sync Capacitor Android
-        run: npx cap sync android
-
-      - name: Build Release APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease
-
-      - name: Sign Release APK
+      - name: Build & sign APK (or fallback to debug APK)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          SIGNED_APK="ShadowBladeRunner-release.apk"
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
-            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
-            "$APKSIGNER" sign \
+          cd android
+          chmod +x gradlew
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Signing secrets detected: building signed release APK"
+            ./gradlew assembleRelease
+            cd ..
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+            if [ -z "$UNSIGNED_APK" ]; then
+              echo "No release APK found"
+              exit 1
+            fi
+            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -p -f 4 "$UNSIGNED_APK" aligned.apk
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
               --ks release.keystore \
               --ks-pass "pass:$KEYSTORE_PASSWORD" \
               --ks-key-alias "$KEY_ALIAS" \
               --key-pass "pass:$KEY_PASSWORD" \
-              --out "$SIGNED_APK" \
-              "$UNSIGNED_APK"
-            rm -f release.keystore
+              --out ShadowBladeRunner-release.apk \
+              aligned.apk
+            rm -f release.keystore aligned.apk
           else
-            echo "Warning: ANDROID_KEYSTORE_BASE64 secret not set; outputting unsigned APK."
-            cp "$UNSIGNED_APK" "$SIGNED_APK"
+            echo "Signing secrets not configured: building debug APK for testing"
+            ./gradlew assembleDebug
+            cd ..
+            DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+            if [ -z "$DEBUG_APK" ]; then
+              echo "No debug APK found"
+              exit 1
+            fi
+            cp "$DEBUG_APK" ShadowBladeRunner-build.apk
           fi
 
-      - name: Upload ShadowBladeRunner-release.apk
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowBladeRunner-release.apk
-          path: ShadowBladeRunner-release.apk
+          name: ShadowBladeRunner-APK
+          path: |
+            ShadowBladeRunner-release.apk
+            ShadowBladeRunner-build.apk
+          if-no-files-found: error
