@@ -4,7 +4,8 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
-
+permissions:
+  contents: write
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -110,3 +111,20 @@ jobs:
             ShadowBladeRunner-release.apk
             ShadowBladeRunner-build.apk
           if-no-files-found: error
+
+      - name: Create or Update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_FILE=$(ls ShadowBladeRunner-release.apk ShadowBladeRunner-build.apk 2>/dev/null | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "No APK file found to attach to release"
+            exit 1
+          fi
+          TAG="latest-build"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" --clobber
+            gh release edit "$TAG" --notes "Automated APK build from commit ${{ github.sha }}"
+          else
+            gh release create "$TAG" "$APK_FILE" --target "${{ github.ref_name }}" --title "Latest Build" --notes "Automated APK build from commit ${{ github.sha }}" --latest
+          fi
