@@ -21,331 +21,330 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #07140d;
+      background: #0f2e22;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       color: #f0fdf4;
-      touch-action: none;
     }
     #game-canvas {
       position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100vh;
       display: block;
       touch-action: none;
     }
     #hud {
       position: fixed;
-      inset: 0;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: env(safe-area-inset-top, 10px) env(safe-area-inset-right, 14px) env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 14px);
-      z-index: 10;
-    }
-    .hud-top {
+      top: 0; left: 0; right: 0;
+      padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 10px;
-      padding: 8px 10px;
+      pointer-events: none;
+      z-index: 10;
     }
-    .hud-panel {
-      background: rgba(7, 20, 13, 0.68);
-      border: 1px solid rgba(74, 222, 128, 0.35);
-      border-radius: 12px;
-      padding: 6px 12px;
-      backdrop-filter: blur(4px);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-    }
-    .hud-stats {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .stat-item {
+    .hud-left, .hud-right {
       display: flex;
       flex-direction: column;
-      line-height: 1.15;
+      gap: 6px;
     }
-    .stat-label {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #86efac;
-      opacity: 0.85;
+    .hud-right {
+      align-items: flex-end;
     }
-    .stat-val {
-      font-size: 16px;
-      font-weight: 700;
-      color: #ffffff;
-    }
-    .zone-badge {
-      font-size: 11px;
-      font-weight: 700;
-      color: #34d399;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    .power-badge {
-      color: #fbbf24;
-    }
-    .hud-actions {
+    .bar-wrap {
       display: flex;
+      align-items: center;
       gap: 8px;
-      pointer-events: auto;
-    }
-    .hud-btn {
-      background: rgba(15, 35, 24, 0.85);
-      border: 1px solid rgba(74, 222, 128, 0.45);
-      color: #ecfdf5;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 7px 11px;
+      background: rgba(6, 20, 14, 0.72);
+      border: 1px solid rgba(52, 211, 153, 0.35);
       border-radius: 10px;
-      cursor: pointer;
-      touch-action: none;
+      padding: 5px 10px;
+      backdrop-filter: blur(6px);
     }
-    .hud-btn:active {
-      transform: scale(0.95);
-      background: rgba(34, 197, 94, 0.35);
-    }
-    #boss-bar-wrap {
-      display: none;
-      margin: 0 auto;
-      width: min(360px, 60vw);
-      background: rgba(10, 14, 12, 0.8);
-      border: 1px solid rgba(248, 113, 113, 0.6);
-      border-radius: 999px;
-      padding: 4px 8px;
-      text-align: center;
-    }
-    #boss-name {
+    .bar-label {
       font-size: 11px;
-      font-weight: 700;
-      color: #fca5a5;
-      letter-spacing: 0.08em;
-      margin-bottom: 3px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      min-width: 34px;
+      color: #a7f3d0;
     }
-    #boss-hp-bg {
-      width: 100%;
-      height: 8px;
-      background: rgba(255, 255, 255, 0.14);
-      border-radius: 999px;
+    .bar-bg {
+      width: 130px;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.55);
+      border-radius: 6px;
       overflow: hidden;
     }
-    #boss-hp-fill {
-      width: 100%;
+    .bar-fill {
       height: 100%;
-      background: linear-gradient(90deg, #ef4444, #f59e0b);
-      transition: width 0.15s ease;
+      width: 100%;
+      transition: width 0.12s ease-out;
     }
-    #banner-msg {
+    #hp-fill { background: linear-gradient(90deg, #ef4444, #f87171); }
+    #energy-fill { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+    .hud-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(6, 20, 14, 0.75);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ecfdf5;
+      backdrop-filter: blur(6px);
+    }
+    .badge.power {
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #7dd3fc;
+    }
+    #boss-bar-wrap {
       position: fixed;
-      top: 22%;
+      top: max(62px, calc(env(safe-area-inset-top) + 52px));
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(6, 20, 12, 0.85);
-      border: 1px solid #4ade80;
-      color: #bbf7d0;
-      padding: 8px 18px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      opacity: 0;
-      transition: opacity 0.25s ease;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      z-index: 10;
       pointer-events: none;
-      z-index: 15;
     }
-    #banner-msg.show { opacity: 1; }
-    .controls-row {
+    #boss-name {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #fca5a5;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+    }
+    .boss-bg {
+      width: min(360px, 60vw);
+      height: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1.5px solid rgba(248, 113, 113, 0.65);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    #boss-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #dc2626, #f59e0b);
+      transition: width 0.1s ease-out;
+    }
+    #banner {
+      position: fixed;
+      top: 26%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(22px, 4vw, 38px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #fef08a;
+      text-shadow: 0 4px 16px rgba(0,0,0,0.9);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+      z-index: 12;
+      text-align: center;
+    }
+    #controls-overlay {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      padding: 10px max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      padding: 8px 14px 12px;
       pointer-events: none;
+      z-index: 15;
     }
     .ctrl-group {
       display: flex;
       gap: 12px;
       pointer-events: auto;
-      align-items: flex-end;
     }
     .touch-btn {
-      width: 66px;
-      height: 66px;
+      width: 60px;
+      height: 60px;
       border-radius: 50%;
-      border: 2px solid rgba(134, 239, 172, 0.55);
-      background: radial-gradient(circle at 30% 30%, rgba(34, 197, 94, 0.28), rgba(6, 24, 14, 0.72));
-      color: #f0fdf4;
+      border: 2px solid rgba(255,255,255,0.28);
+      background: rgba(6, 20, 14, 0.52);
+      color: #f8fafc;
       font-size: 13px;
-      font-weight: 800;
+      font-weight: 900;
+      letter-spacing: 0.5px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
       touch-action: none;
-      transition: transform 0.06s ease, background 0.06s ease;
+      cursor: pointer;
     }
-    .touch-btn.active {
+    .touch-btn:active, .touch-btn.active {
       transform: scale(0.92);
-      background: radial-gradient(circle at 30% 30%, rgba(74, 222, 128, 0.65), rgba(20, 83, 45, 0.88));
-      border-color: #bbf7d0;
+      background: rgba(16, 185, 129, 0.55);
+      border-color: #6ee7b7;
     }
-    .touch-btn.btn-atk {
-      border-color: rgba(248, 113, 113, 0.7);
-      background: radial-gradient(circle at 30% 30%, rgba(239, 68, 68, 0.35), rgba(45, 12, 12, 0.75));
+    .btn-atk {
+      background: radial-gradient(circle, rgba(239,68,68,0.45), rgba(127,29,29,0.65));
+      border-color: rgba(248,113,113,0.75);
+      width: 64px; height: 64px;
     }
-    .touch-btn.btn-pwr {
-      border-color: rgba(251, 191, 36, 0.75);
-      background: radial-gradient(circle at 30% 30%, rgba(245, 158, 11, 0.35), rgba(45, 28, 8, 0.75));
+    .btn-pwr {
+      background: radial-gradient(circle, rgba(14,165,233,0.45), rgba(12,74,110,0.65));
+      border-color: rgba(56,189,248,0.75);
     }
-    .touch-btn.btn-jmp {
-      width: 74px;
-      height: 74px;
-      border-color: rgba(56, 189, 248, 0.75);
-      background: radial-gradient(circle at 30% 30%, rgba(14, 165, 233, 0.35), rgba(10, 28, 45, 0.75));
+    .btn-shoot {
+      background: radial-gradient(circle, rgba(245,158,11,0.5), rgba(180,83,9,0.75));
+      border-color: rgba(251,191,36,0.9);
     }
-    #overlay {
+    .btn-jmp {
+      background: radial-gradient(circle, rgba(16,185,129,0.45), rgba(6,78,59,0.65));
+      border-color: rgba(52,211,153,0.75);
+    }
+    .modal-screen {
       position: fixed;
       inset: 0;
-      background: rgba(4, 12, 8, 0.84);
-      backdrop-filter: blur(6px);
       display: flex;
       align-items: center;
       justify-content: center;
+      background: rgba(12, 34, 24, 0.68);
+      backdrop-filter: blur(8px);
       z-index: 30;
-      padding: 16px;
+      padding: 20px;
     }
-    #overlay.hidden { display: none; }
     .modal-card {
-      max-width: 440px;
-      width: 100%;
-      background: linear-gradient(160deg, #0b2216, #06120c);
-      border: 1px solid rgba(74, 222, 128, 0.5);
+      background: linear-gradient(145deg, rgba(16, 46, 34, 0.96), rgba(20, 32, 52, 0.96));
+      border: 1.5px solid rgba(52, 211, 153, 0.55);
       border-radius: 18px;
-      padding: 22px 24px;
+      padding: 26px 32px;
+      max-width: 500px;
+      width: 100%;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
     }
     .modal-title {
-      font-size: 26px;
+      font-size: clamp(24px, 4vw, 34px);
       font-weight: 900;
-      letter-spacing: 0.04em;
-      background: linear-gradient(90deg, #86efac, #34d399, #fbbf24);
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #6ee7b7, #38bdf8, #fde047);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .modal-sub {
       font-size: 13px;
       color: #a7f3d0;
-      margin-bottom: 14px;
-      line-height: 1.45;
+      line-height: 1.5;
+      margin-bottom: 18px;
     }
-    .modal-btns {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-top: 10px;
-    }
-    .primary-btn {
-      background: linear-gradient(135deg, #22c55e, #15803d);
+    .btn-primary {
+      background: linear-gradient(90deg, #10b981, #0ea5e9);
+      color: #022c22;
       border: none;
-      color: #fff;
+      border-radius: 12px;
+      padding: 12px 28px;
       font-size: 15px;
-      font-weight: 800;
-      padding: 11px 24px;
-      border-radius: 12px;
+      font-weight: 900;
+      letter-spacing: 1px;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35);
+      box-shadow: 0 6px 20px rgba(16,185,129,0.4);
+      margin: 4px;
     }
-    .secondary-btn {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(134, 239, 172, 0.4);
+    .btn-secondary {
+      background: rgba(255,255,255,0.1);
       color: #ecfdf5;
-      font-size: 14px;
-      font-weight: 700;
-      padding: 11px 18px;
+      border: 1px solid rgba(255,255,255,0.25);
       border-radius: 12px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin: 4px;
+    }
+    .btn-mute {
+      pointer-events: auto;
+      background: rgba(6, 20, 14, 0.75);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ecfdf5;
       cursor: pointer;
     }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
   <div id="hud">
-    <div>
-      <div class="hud-top">
-        <div class="hud-panel">
-          <div class="zone-badge" id="hud-zone">ZONE 1: EMERALD CANOPY</div>
-          <div class="hud-stats">
-            <div class="stat-item">
-              <span class="stat-label">Distance</span>
-              <span class="stat-val" id="hud-dist">0 m</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Lives</span>
-              <span class="stat-val" id="hud-lives">❤️❤️❤️</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Power</span>
-              <span class="stat-val power-badge" id="hud-power">NONE</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Best</span>
-              <span class="stat-val" id="hud-best">0 m</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="hud-actions">
-          <button class="hud-btn" id="btn-gfx">GFX: HIGH</button>
-          <button class="hud-btn" id="btn-mute">SFX: ON</button>
-          <button class="hud-btn" id="btn-pause">PAUSE</button>
-        </div>
+    <div class="hud-left">
+      <div class="bar-wrap">
+        <span class="bar-label">HP</span>
+        <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
       </div>
-
-      <div id="boss-bar-wrap">
-        <div id="boss-name">SYLVAN GOLEM — GUARDIAN OF CANOPY</div>
-        <div id="boss-hp-bg"><div id="boss-hp-fill"></div></div>
+      <div class="bar-wrap">
+        <span class="bar-label">NRG</span>
+        <div class="bar-bg"><div id="energy-fill" class="bar-fill"></div></div>
       </div>
     </div>
-
-    <div class="controls-row">
-      <div class="ctrl-group">
-        <button class="touch-btn" data-action="left">◀</button>
-        <button class="touch-btn" data-action="right">▶</button>
+    <div class="hud-right">
+      <div class="hud-badges">
+        <div class="badge" id="level-badge">LVL 1 • Emerald Forest</div>
+        <div class="badge" id="score-badge">SCORE: 0</div>
+        <button class="btn-mute" id="mute-btn">SFX: ON</button>
       </div>
-      <div class="ctrl-group">
-        <button class="touch-btn btn-pwr" data-action="power">PWR</button>
-        <button class="touch-btn btn-atk" data-action="attack">ATK</button>
-        <button class="touch-btn btn-jmp" data-action="jump">JUMP</button>
+      <div class="hud-badges">
+        <div class="badge power" id="power-badge">POWER: Wind Slash</div>
+        <div class="badge" id="combo-badge">COMBO x1</div>
       </div>
     </div>
   </div>
 
-  <div id="banner-msg"></div>
+  <div id="boss-bar-wrap">
+    <div id="boss-name">FOREST GOLEM</div>
+    <div class="boss-bg"><div id="boss-fill"></div></div>
+  </div>
 
-  <div id="overlay">
+  <div id="banner">LEVEL 1</div>
+
+  <div id="controls-overlay">
+    <div class="ctrl-group">
+      <button class="touch-btn" data-action="left">◀</button>
+      <button class="touch-btn" data-action="right">▶</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="touch-btn btn-pwr" data-action="power">PWR</button>
+      <button class="touch-btn btn-shoot" data-action="shoot">SHOOT</button>
+      <button class="touch-btn btn-atk" data-action="attack">ATK</button>
+      <button class="touch-btn btn-jmp" data-action="jump">JUMP</button>
+    </div>
+  </div>
+
+  <div id="start-modal" class="modal-screen">
     <div class="modal-card">
-      <div class="modal-title" id="modal-title">SHADOW BLADE RUNNER</div>
-      <div class="modal-sub" id="modal-sub">
-        Zone 1: Emerald Canopy (0m – 500m)<br />
-        Controls: A/D or ◀/▶ to Move • W/Space/JUMP to Jump • J/ATK to Slash • K/PWR for Rune Power
+      <div class="modal-title">SHADOW BLADE RUNNER</div>
+      <div class="modal-sub">
+        Guide Aric through 3 vibrant realms, wield the Runic Blade &amp; Plasma Blaster, and defeat the Ancient Guardians.<br><br>
+        <strong>Controls:</strong> A/D to Move • W/Space to Jump • J/K/ATK to Slash • L/F/SHOOT to Fire • U/I/PWR for Power
       </div>
-      <div class="modal-btns">
-        <button class="primary-btn" id="btn-start">PLAY NOW</button>
-        <button class="secondary-btn" id="btn-checkpoint" style="display:none;">CHECKPOINT (250m)</button>
-      </div>
+      <button class="btn-primary" id="start-btn">START ADVENTURE</button>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <div id="end-modal" class="modal-screen hidden">
+    <div class="modal-card">
+      <div class="modal-title" id="end-title">DEFEATED</div>
+      <div class="modal-sub" id="end-sub">Your journey ended in the forest.</div>
+      <button class="btn-primary" id="restart-btn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>
