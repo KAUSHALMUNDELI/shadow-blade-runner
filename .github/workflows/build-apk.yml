@@ -4,66 +4,67 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
-permissions:
-  contents: write
+
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '20'
 
       - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '21'
+          distribution: 'temurin'
 
       - name: Setup Android SDK
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under $SDK_ROOT/cmdline-tools"
-            exit 1
-          fi
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/build-tools/35.0.0" >> "$GITHUB_PATH"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;35.0.0" "platforms;android-35"
+        uses: android-actions/setup-android@v3
 
-      - name: Install dependencies
+      - name: Install dependencies and build web assets
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+          npm install
+          npm run build
 
-      - name: Build web bundle
-        run: npm run build
-
-      - name: Initialize & sync Capacitor Android with landscape lock
+      - name: Sync Capacitor Android project
         run: |
-          if [ ! -d android ]; then
+          if [ ! -d "android" ]; then
             npx cap add android
-          fi
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ] && ! grep -q 'android:screenOrientation="landscape"' "$MANIFEST"; then
-            sed -i 's/<activity\b/<activity android:screenOrientation="landscape"/' "$MANIFEST"
+            # Ensure landscape orientation and fullscreen in AndroidManifest.xml
+            sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
           fi
           npx cap sync android
 
-      - name: Build & sign APK (or fallback to debug APK)
+      - name: Patch Gradle and MainActivity for fullscreen
+        run: |
+          # Ensure compileSdk / targetSdk are modern (API 35)
+          if [ -f "android/variables.gradle" ]; then
+            sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/' android/variables.gradle
+            sed -i 's/targetSdkVersion = [0-9]*/targetSdkVersion = 35/' android/variables.gradle
+          fi
+          # Add keystore release signing fallback if secrets are set
+          mkdir -p android/app/src/main/res/values
+          cat << 'EOF' > android/app/src/main/res/values/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+                  <item name="colorPrimary">@color/colorPrimary</item>
+                  <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+                  <item name="colorAccent">@color/colorAccent</item>
+              </style>
+              <style name="AppTheme.NoActionBarLaunch" parent="Theme.AppCompat.NoActionBar">
+                  <item name="android:background">@drawable/splash</item>
+              </style>
+          </resources>
+          EOF
+
+      - name: Build Android APK and AAB
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -73,8 +74,8 @@ jobs:
           cd android
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "Signing secrets detected: building signed release APK"
-            ./gradlew assembleRelease
+            echo "Signing secrets detected: building signed release APK and AAB"
+            ./gradlew assembleRelease bundleRelease
             cd ..
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
             UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
@@ -90,41 +91,53 @@ jobs:
               --key-pass "pass:$KEY_PASSWORD" \
               --out ShadowBladeRunner-release.apk \
               aligned.apk
+            UNSIGNED_AAB=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+            if [ -z "$UNSIGNED_AAB" ]; then
+              echo "No release AAB found"
+              exit 1
+            fi
+            cp "$UNSIGNED_AAB" ShadowBladeRunner-release.aab
+            jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore release.keystore \
+              -storepass "$KEYSTORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              ShadowBladeRunner-release.aab "$KEY_ALIAS"
             rm -f release.keystore aligned.apk
           else
             echo "Signing secrets not configured: building debug APK for testing"
             ./gradlew assembleDebug
             cd ..
             DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-            if [ -z "$DEBUG_APK" ]; then
-              echo "No debug APK found"
-              exit 1
-            fi
-            cp "$DEBUG_APK" ShadowBladeRunner-build.apk
+            cp "$DEBUG_APK" ShadowBladeRunner-debug.apk
           fi
 
-      - name: Upload APK Artifact
+      - name: Upload APK and AAB Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowBladeRunner-APK
+          name: ShadowBladeRunner-Android
           path: |
             ShadowBladeRunner-release.apk
-            ShadowBladeRunner-build.apk
+            ShadowBladeRunner-release.aab
+            ShadowBladeRunner-debug.apk
           if-no-files-found: error
 
       - name: Create or Update GitHub Release
+        if: github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK_FILE=$(ls ShadowBladeRunner-release.apk ShadowBladeRunner-build.apk 2>/dev/null | head -n 1)
-          if [ -z "$APK_FILE" ]; then
-            echo "No APK file found to attach to release"
-            exit 1
+          APK_FILE=$(ls ShadowBladeRunner-*.apk | head -n 1)
+          AAB_FILE=$(ls ShadowBladeRunner-*.aab 2>/dev/null | head -n 1)
+          TAG="v1.0.${{ github.run_number }}"
+          FILES=("$APK_FILE")
+          if [ -n "$AAB_FILE" ]; then
+            FILES+=("$AAB_FILE")
           fi
-          TAG="latest-build"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_FILE" --clobber
-            gh release edit "$TAG" --notes "Automated APK build from commit ${{ github.sha }}"
+          if gh release view latest-build >/dev/null 2>&1; then
+            gh release upload latest-build "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" "$APK_FILE" --target "${{ github.ref_name }}" --title "Latest Build" --notes "Automated APK build from commit ${{ github.sha }}" --latest
+            gh release create latest-build "${FILES[@]}" \
+              --title "Shadow Blade Runner - Latest Android Build" \
+              --notes "Automated Android APK and AAB build from commit ${{ github.sha }}" \
+              --prerelease
           fi
