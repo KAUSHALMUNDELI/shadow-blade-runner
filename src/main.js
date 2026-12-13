@@ -9,7 +9,8 @@ import {
   createCanopyWisp,
   createBeastEnemy,
   createBulletMesh,
-  createSylvanGolem,
+  createAnimalBoss,
+  createPowerPickup,
   createPowerChest,
   createCheckpointFlag
 } from './entities.js';
@@ -23,67 +24,83 @@ import {
   }
 })();
 
-const POWERS = ['FIRE', 'ICE', 'SHIELD', 'DOUBLE_JUMP', 'LIGHTNING'];
+const POWERS = ['FIRE', 'SHIELD', 'LIGHTNING'];
 const POWER_COLORS = {
   FIRE: 0xf97316,
-  ICE: 0x38bdf8,
   SHIELD: 0x22d3ee,
-  DOUBLE_JUMP: 0xa855f7,
   LIGHTNING: 0xfacc15
 };
 
+const STAGE_LEN = 450;
+
 const STAGES = [
   {
-    name: 'Shrine Grove',
+    name: 'Emerald Valley',
     suit: 'Spider-Agile',
-    bg: 0x52b788,
-    fog: 0x52b788,
-    ambient: 0xd8f3dc,
-    hemiSky: 0xe0f2fe,
-    hemiGround: 0x2d6a4f,
+    bossName: 'MAHA SHER - JUNGLE KING',
+    bg: 0x38bdf8,
+    fog: 0x7dd3fc,
+    ambient: 0xe0f2fe,
+    hemiSky: 0xf0f9ff,
+    hemiGround: 0x15803d,
     dir: 0xfffbeb,
-    mountain: 0x2d6a4f,
-    trunk: 0x6b4f35,
-    leaf: 0x40916c
+    mountainFar: 0x1e3a8a,
+    mountainMid: 0x15803d,
+    mountainNear: 0x22c55e,
+    trunk: 0x78350f,
+    leaf: 0x16a34a,
+    water: 0x38bdf8
   },
   {
-    name: 'Snow Mountain / Pahad',
+    name: 'Snow Pahad Peaks',
     suit: 'Iron-Armored',
-    bg: 0x93c5fd,
+    bossName: 'HIM-VANAR - SNOW APE',
+    bg: 0x60a5fa,
     fog: 0xbfdbfe,
     ambient: 0xe0f2fe,
     hemiSky: 0xffffff,
-    hemiGround: 0x64748b,
+    hemiGround: 0x475569,
     dir: 0xf8fafc,
-    mountain: 0x64748b,
+    mountainFar: 0x334155,
+    mountainMid: 0x64748b,
+    mountainNear: 0x94a3b8,
     trunk: 0x475569,
-    leaf: 0xe2e8f0
+    leaf: 0xe2e8f0,
+    water: 0x7dd3fc
   },
   {
     name: 'Jwalamukhi Volcano',
     suit: 'Hulk-Titan',
+    bossName: 'AGNI NAAG - VOLCANO BEAST',
     bg: 0x7f1d1d,
     fog: 0x991b1b,
     ambient: 0xfed7aa,
     hemiSky: 0xfb923c,
     hemiGround: 0x450a0a,
     dir: 0xfde68a,
-    mountain: 0x450a0a,
+    mountainFar: 0x450a0a,
+    mountainMid: 0x7c2d12,
+    mountainNear: 0x9a3412,
     trunk: 0x292524,
-    leaf: 0xea580c
+    leaf: 0xea580c,
+    water: 0xf97316
   },
   {
     name: 'Sky Shrine Citadel',
     suit: 'Overdrive',
-    bg: 0x38bdf8,
-    fog: 0x7dd3fc,
+    bossName: 'VAJRA SHER - SKY TITAN',
+    bg: 0x0ea5e9,
+    fog: 0xbae6fd,
     ambient: 0xf3e8ff,
     hemiSky: 0xfaf5ff,
     hemiGround: 0x6b21a8,
     dir: 0xffffff,
-    mountain: 0x4c1d95,
+    mountainFar: 0x312e81,
+    mountainMid: 0x4c1d95,
+    mountainNear: 0x7e22ce,
     trunk: 0x312e81,
-    leaf: 0xc084fc
+    leaf: 0xc084fc,
+    water: 0x22d3ee
   }
 ];
 
@@ -131,14 +148,14 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(STAGES[0].bg);
-scene.fog = new THREE.FogExp2(STAGES[0].fog, 0.015);
+scene.fog = new THREE.FogExp2(STAGES[0].fog, 0.011);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
-camera.position.set(0, 4.2, 14.5);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 180);
+camera.position.set(0, 4.4, 15.2);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -147,20 +164,20 @@ window.addEventListener('resize', () => {
 });
 
 // Lights
-const ambientLight = new THREE.AmbientLight(STAGES[0].ambient, 0.85);
+const ambientLight = new THREE.AmbientLight(STAGES[0].ambient, 0.9);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(STAGES[0].hemiSky, STAGES[0].hemiGround, 1.15);
+const hemiLight = new THREE.HemisphereLight(STAGES[0].hemiSky, STAGES[0].hemiGround, 1.25);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(STAGES[0].dir, 1.85);
+const dirLight = new THREE.DirectionalLight(STAGES[0].dir, 1.9);
 dirLight.position.set(8, 18, 12);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 1024;
 dirLight.shadow.mapSize.height = 1024;
 dirLight.shadow.camera.near = 1;
-dirLight.shadow.camera.far = 50;
-const d = 18;
+dirLight.shadow.camera.far = 55;
+const d = 20;
 dirLight.shadow.camera.left = -d;
 dirLight.shadow.camera.right = d;
 dirLight.shadow.camera.top = d;
@@ -168,33 +185,115 @@ dirLight.shadow.camera.bottom = -d;
 scene.add(dirLight);
 scene.add(dirLight.target);
 
-const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
 rimLight.position.set(-10, 6, -8);
 scene.add(rimLight);
 
-// Parallax Background Layers
+// Parallax Background Layers (Layered Mountains, Waterfalls, Clouds, Trees)
 const parallaxGroup = new THREE.Group();
 scene.add(parallaxGroup);
 
-const mountainMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountain, roughness: 0.85 });
+const mountainFarMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainFar, roughness: 0.9 });
+const mountainMidMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainMid, roughness: 0.85 });
+const mountainNearMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainNear, roughness: 0.8 });
+const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0xe0f2fe, emissiveIntensity: 0.2 });
 const trunkMat = new THREE.MeshStandardMaterial({ color: STAGES[0].trunk, roughness: 0.8 });
-const leafMat = new THREE.MeshStandardMaterial({ color: STAGES[0].leaf, roughness: 0.7 });
+const leafMat = new THREE.MeshStandardMaterial({ color: STAGES[0].leaf, roughness: 0.65 });
+const waterfallMat = new THREE.MeshStandardMaterial({
+  color: STAGES[0].water,
+  emissive: 0x0284c7,
+  emissiveIntensity: 0.45,
+  transparent: true,
+  opacity: 0.86,
+  roughness: 0.2
+});
+const foamMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.85 });
+
+const parallaxItems = [];
+const waterfalls = [];
 
 function buildParallax() {
-  for (let i = -20; i <= 140; i += 14) {
-    const mHeight = 9 + ((Math.abs(i) * 7) % 8);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(8, mHeight, 6), mountainMat);
-    m.position.set(i, mHeight / 2 - 2, -26 - (Math.abs(i) % 5));
-    parallaxGroup.add(m);
+  const span = 180;
+  // Far tall snow-capped mountains
+  for (let x = -30; x < span - 30; x += 22) {
+    const h = 18 + ((Math.abs(x) * 5) % 9);
+    const grp = new THREE.Group();
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(13, h, 6), mountainFarMat);
+    peak.position.y = h / 2 - 2;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, h * 0.34, 6), snowCapMat);
+    cap.position.y = h - h * 0.17 - 2;
+    grp.add(peak, cap);
+    grp.position.set(x, 0, -46 - (Math.abs(x) % 5));
+    parallaxGroup.add(grp);
+    parallaxItems.push({ mesh: grp, span });
   }
 
-  for (let i = -15; i <= 140; i += 7) {
-    const h = 5 + (Math.abs(i * 3) % 4);
+  // Mid layered mountains + animated waterfalls
+  for (let x = -25; x < span - 25; x += 18) {
+    const h = 12 + ((Math.abs(x) * 7) % 6);
+    const grp = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.ConeGeometry(9.5, h, 7), mountainMidMat);
+    m.position.y = h / 2 - 2;
+    grp.add(m);
+
+    // Every 2nd mid-mountain has an animated waterfall
+    if (Math.abs(Math.round(x / 18)) % 2 === 1) {
+      const wfGroup = new THREE.Group();
+      const stream = new THREE.Mesh(new THREE.BoxGeometry(2.1, h * 0.78, 0.5), waterfallMat);
+      stream.position.set(0, h * 0.39 - 1.5, 4.2);
+      const streaks = [];
+      for (let s = 0; s < 4; s++) {
+        const streak = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.3, 0.6), foamMat);
+        streak.position.set((s - 1.5) * 0.48, (s * 2.1) % (h * 0.7), 4.35);
+        wfGroup.add(streak);
+        streaks.push(streak);
+      }
+      const splash = new THREE.Mesh(new THREE.SphereGeometry(1.35, 10, 8), foamMat);
+      splash.scale.set(1.5, 0.55, 0.9);
+      splash.position.set(0, -1.3, 4.4);
+      wfGroup.add(stream, splash);
+      grp.add(wfGroup);
+      waterfalls.push({ streaks, splash, maxH: h * 0.75 });
+    }
+
+    grp.position.set(x, 0, -29 - (Math.abs(x) % 4));
+    parallaxGroup.add(grp);
+    parallaxItems.push({ mesh: grp, span });
+  }
+
+  // Near vibrant green hills & Mario-style rounded trees
+  for (let x = -20; x < span - 20; x += 10) {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(5.5, 12, 8), mountainNearMat);
+    hill.scale.set(1.4, 0.75, 0.7);
+    hill.position.set(x, -1.5, -16);
+    parallaxGroup.add(hill);
+    parallaxItems.push({ mesh: hill, span });
+
+    const h = 4.6 + (Math.abs(x * 3) % 3);
+    const tree = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, h, 7), trunkMat);
-    trunk.position.set(i, h / 2 - 1, -9 - (Math.abs(i) % 4));
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 1), leafMat);
-    crown.position.set(i, h - 0.6, trunk.position.z);
-    parallaxGroup.add(trunk, crown);
+    trunk.position.y = h / 2 - 1;
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.75, 10, 10), leafMat);
+    crown.position.y = h - 0.3;
+    tree.add(trunk, crown);
+    tree.position.set(x + 3.5, 0, -10 - (Math.abs(x) % 3));
+    parallaxGroup.add(tree);
+    parallaxItems.push({ mesh: tree, span });
+  }
+
+  // Fluffy Mario-style clouds
+  for (let x = -20; x < span - 20; x += 16) {
+    const cloud = new THREE.Group();
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 8), cloudMat);
+    const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 8), cloudMat);
+    c2.position.set(1.2, -0.2, 0);
+    const c3 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), cloudMat);
+    c3.position.set(-1.15, -0.25, 0);
+    cloud.add(c1, c2, c3);
+    cloud.position.set(x, 9.5 + (Math.abs(x) % 4), -20 - (Math.abs(x) % 6));
+    parallaxGroup.add(cloud);
+    parallaxItems.push({ mesh: cloud, span });
   }
 }
 buildParallax();
@@ -210,13 +309,15 @@ const platforms = [];
 const hazards = [];
 const climbables = [];
 const chests = [];
+const powerPickups = [];
 const checkpoints = [];
 const enemies = [];
 const projectiles = [];
 const particles = [];
 
-const platMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.75 });
-const grassMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.55 });
+const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 });
+const pillarMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6, metalness: 0.15 });
 const goldMat = new THREE.MeshStandardMaterial({
   color: 0xfbbf24,
   emissive: 0x92400e,
@@ -224,30 +325,38 @@ const goldMat = new THREE.MeshStandardMaterial({
   metalness: 0.6,
   roughness: 0.3
 });
-const vineMat = new THREE.MeshStandardMaterial({
-  color: 0x10b981,
-  emissive: 0x047857,
-  emissiveIntensity: 0.45,
-  roughness: 0.5
-});
+const ladderWoodMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+const ladderRungMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
 
-function addPlatform(x, y, w, h, isGold = false) {
+function addPlatform(x, y, w, h, isGold = false, isWall = false) {
   const grp = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), isGold ? goldMat : platMat);
+  const mat = isGold ? goldMat : (isWall ? pillarMat : brickMat);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), mat);
   base.receiveShadow = true;
   base.castShadow = true;
   grp.add(base);
 
-  if (!isGold) {
-    const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.24, 3.3), grassMat);
-    top.position.y = h / 2 - 0.08;
+  if (!isGold && !isWall) {
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.28, 3.35), grassMat);
+    top.position.y = h / 2 - 0.06;
     top.receiveShadow = true;
     grp.add(top);
   }
 
   grp.position.set(x, y, 0);
   worldGroup.add(grp);
-  platforms.push({ x, y, w, h, left: x - w / 2, right: x + w / 2, top: y + h / 2, bottom: y - h / 2, mesh: grp });
+  platforms.push({
+    x,
+    y,
+    w,
+    h,
+    left: x - w / 2,
+    right: x + w / 2,
+    top: y + h / 2,
+    bottom: y - h / 2,
+    isWall,
+    mesh: grp
+  });
 }
 
 function addSpike(x, y, count = 3) {
@@ -269,18 +378,29 @@ function addSpike(x, y, count = 3) {
 
 function addClimbable(x, y, h = 4.5) {
   const grp = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, h, 8), vineMat);
-  pole.position.y = h / 2;
-  grp.add(pole);
-  for (let i = 0.6; i < h; i += 0.9) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.06, 6, 12), goldMat);
-    ring.position.y = i;
-    ring.rotation.x = Math.PI / 2;
-    grp.add(ring);
+  const railL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, h, 8), ladderWoodMat);
+  railL.position.set(-0.34, h / 2, 0.35);
+  const railR = railL.clone();
+  railR.position.x = 0.34;
+  grp.add(railL, railR);
+
+  for (let ry = 0.45; ry < h - 0.15; ry += 0.62) {
+    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.68, 6), ladderRungMat);
+    rung.rotation.z = Math.PI / 2;
+    rung.position.set(0, ry, 0.35);
+    grp.add(rung);
   }
+
   grp.position.set(x, y, 0);
   worldGroup.add(grp);
-  climbables.push({ x, y, w: 0.9, h, mesh: grp });
+  climbables.push({ x, y, w: 1.0, h, mesh: grp });
+}
+
+function spawnPowerPickup(x, y, kind) {
+  const mesh = createPowerPickup(kind);
+  mesh.position.set(x, y, 0);
+  worldGroup.add(mesh);
+  powerPickups.push({ x, y, kind, collected: false, mesh });
 }
 
 function spawnChest(x, y) {
@@ -297,11 +417,21 @@ function spawnCheckpoint(x, y) {
   checkpoints.push({ x, y, reached: false, mesh });
 }
 
-function spawnEnemy(x, y, kind = 'crawler', stage = 0) {
+function isInsideWall(x, y) {
+  for (const p of platforms) {
+    if (p.isWall && x + 0.6 > p.left && x - 0.6 < p.right && y < p.top) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function spawnEnemy(x, y, kind = 'monkey', stage = 0) {
+  if (isInsideWall(x, y)) return;
   let mesh;
   if (kind === 'wisp') {
     mesh = createCanopyWisp();
-  } else if (kind === 'sher' || kind === 'kutta' || kind === 'monkey') {
+  } else if (kind === 'sher' || kind === 'snake' || kind === 'monkey' || kind === 'kutta') {
     mesh = createBeastEnemy(kind);
   } else {
     mesh = createThornCrawler();
@@ -310,26 +440,26 @@ function spawnEnemy(x, y, kind = 'crawler', stage = 0) {
   worldGroup.add(mesh);
 
   const extraHp = stage >= 2 ? 1 : 0;
-  const speedScale = stage >= 2 ? 1.25 : 1.0;
+  const speedScale = 1.0 + Math.min(0.6, stage * 0.15);
 
   let hp = 2 + extraHp;
-  let speed = 2.6 * speedScale;
-  let scoreVal = 80;
+  let speed = 3.0 * speedScale;
+  let scoreVal = 90;
   if (kind === 'wisp') {
     hp = 1 + extraHp;
-    speed = 2.2 * speedScale;
+    speed = 2.4 * speedScale;
     scoreVal = 70;
   } else if (kind === 'sher') {
     hp = 3 + extraHp;
-    speed = 4.0 * speedScale;
-    scoreVal = 150;
-  } else if (kind === 'kutta') {
+    speed = 4.2 * speedScale;
+    scoreVal = 160;
+  } else if (kind === 'snake') {
     hp = 2 + extraHp;
-    speed = 5.2 * speedScale;
-    scoreVal = 120;
+    speed = 3.5 * speedScale;
+    scoreVal = 140;
   } else if (kind === 'monkey') {
     hp = 2 + extraHp;
-    speed = 4.4 * speedScale;
+    speed = 4.5 * speedScale;
     scoreVal = 130;
   }
 
@@ -345,32 +475,36 @@ function spawnEnemy(x, y, kind = 'crawler', stage = 0) {
     hp,
     range: 4.5,
     scoreVal,
-    hitFlash: 0
+    hitFlash: 0,
+    shootTimer: 1.8 + Math.random() * 2.0
   });
 }
 
 let boss = null;
-let nextBossX = 485;
-function spawnBoss(arenaX = 485, stage = 1) {
-  const mesh = createSylvanGolem();
+let nextBossX = STAGE_LEN - 20;
+function spawnBoss(arenaX = STAGE_LEN - 20, stage = 0) {
+  const mesh = createAnimalBoss(stage);
   mesh.position.set(arenaX, 0, 0);
   worldGroup.add(mesh);
-  const maxHp = 22 + stage * 8;
+  const maxHp = 26 + stage * 10;
+  const s = STAGES[Math.min(Math.max(0, stage), STAGES.length - 1)];
   boss = {
     mesh,
     x: arenaX,
     y: 0,
     hp: maxHp,
     maxHp,
-    attackTimer: 1.5,
+    attackTimer: 1.4,
     phase: 1,
     hitFlash: 0,
-    arenaX
+    arenaX,
+    stage
   };
-  if (bossNameEl) bossNameEl.textContent = stage > 1 ? 'ELDER GOLEM - GUARDIAN OF THE CORE' : 'SYLVAN GOLEM - GUARDIAN OF CANOPY';
+  if (bossNameEl) bossNameEl.textContent = s.bossName;
   if (bossBarWrap) bossBarWrap.style.display = 'block';
   if (bossHpFill) bossHpFill.style.width = '100%';
-  showBanner('BOSS APPROACHES!');
+  showBanner('BOSS: ' + s.bossName + '!');
+  sound.playBossSlam();
 }
 
 function spawnParticles(x, y, color, count = 10, speed = 4) {
@@ -389,72 +523,95 @@ function spawnParticles(x, y, color, count = 10, speed = 4) {
   }
 }
 
-// Procedural Level Generator
+// Procedural Level Generator (Longer stages, ladders, upper routes, hidden power spots, walls)
 let generatedUntilX = 0;
+let powerSpawnIdx = 0;
 
 function generateChunk() {
-  while (generatedUntilX < player.x + 52) {
-    const segLen = 10 + Math.floor(Math.random() * 6);
-    const stage = Math.floor(generatedUntilX / 250);
-    const isBossArena = Math.abs(generatedUntilX - nextBossX) < 25;
+  while (generatedUntilX < player.x + 56) {
+    const segLen = 12 + Math.floor(Math.random() * 6);
+    const stage = Math.floor(generatedUntilX / STAGE_LEN);
+    const isBossArena = Math.abs(generatedUntilX - nextBossX) < 28;
 
     if (isBossArena) {
       addPlatform(generatedUntilX + 18, -1, 38, 2, true);
       spawnBoss(nextBossX + 8, stage);
       generatedUntilX += 38;
-      nextBossX += 500;
+      nextBossX += STAGE_LEN;
       continue;
     }
 
-    const gap = generatedUntilX > 20 ? (Math.random() < (stage >= 2 ? 0.5 : 0.35) ? 2.4 : 0) : 0;
+    const gap = generatedUntilX > 22 ? (Math.random() < (stage >= 1 ? 0.52 : 0.38) ? 2.5 : 0) : 0;
     const startX = generatedUntilX + gap;
     addPlatform(startX + segLen / 2, -1, segLen, 2);
 
-    // Elevated platforms + climbables
-    if (Math.random() < 0.72) {
-      const pY = 2.1 + Math.random() * 1.8;
-      const pW = 4.2 + Math.random() * 2.5;
-      const pX = startX + segLen * 0.5;
-      addPlatform(pX, pY, pW, 0.6);
-      if (Math.random() < 0.45) {
-        addClimbable(pX - pW / 2 - 0.6, 0, pY + 1.4);
-      }
-      if (Math.random() < 0.42) {
-        spawnChest(pX, pY + 0.3);
-      }
+    // Wall / pillar obstacle (blocks bullets and enemies)
+    let hasWall = false;
+    let wallX = startX + segLen * 0.32;
+    let wallH = 2.2 + Math.random() * 1.3;
+    if (generatedUntilX > 18 && Math.random() < (stage >= 1 ? 0.52 : 0.36)) {
+      hasWall = true;
+      addPlatform(wallX, wallH / 2, 1.4, wallH, false, true);
     }
 
-    // Wall / pillar obstacle (can also be impacted for power charge)
-    if (generatedUntilX > 18 && Math.random() < (stage >= 2 ? 0.45 : 0.28)) {
-      const wallH = 2.0 + Math.random() * 1.2;
-      addPlatform(startX + segLen * 0.3, wallH / 2, 1.3, wallH);
+    // Mid-level elevated platform + Ladder (sidi)
+    if (Math.random() < 0.78) {
+      const pY = 2.4 + Math.random() * 1.2;
+      const pW = 4.6 + Math.random() * 2.6;
+      const pX = startX + segLen * 0.58;
+      addPlatform(pX, pY, pW, 0.6);
+
+      // Climbable ladder to reach elevated platform
+      const ladderX = pX - pW / 2 - 0.55;
+      addClimbable(ladderX, 0, pY + 1.1);
+
+      // Upper-route high platform + second ladder + Power-up or Chest
+      if (Math.random() < 0.58) {
+        const highY = pY + 2.7;
+        const highW = 4.0 + Math.random() * 2.0;
+        const highX = pX + 1.2;
+        addPlatform(highX, highY, highW, 0.6);
+        addClimbable(pX + pW / 2 - 0.4, pY + 0.3, 3.2);
+
+        if (Math.random() < 0.65) {
+          const pKind = POWERS[powerSpawnIdx % POWERS.length];
+          powerSpawnIdx++;
+          spawnPowerPickup(highX, highY + 0.35, pKind);
+        } else {
+          spawnChest(highX, highY + 0.3);
+        }
+      } else if (Math.random() < 0.45) {
+        spawnChest(pX, pY + 0.3);
+      }
+
+      // Hidden/secret power spot behind wall or under/beside high platform
+      if (hasWall && Math.random() < 0.45) {
+        const pKind = POWERS[powerSpawnIdx % POWERS.length];
+        powerSpawnIdx++;
+        spawnPowerPickup(wallX + 1.4, 0.1, pKind);
+      }
     }
 
     // Hazards
-    if (generatedUntilX > 15 && Math.random() < (stage >= 2 ? 0.6 : 0.4)) {
-      addSpike(startX + segLen * 0.7, 0, stage >= 2 ? 4 : 3);
+    if (generatedUntilX > 16 && Math.random() < (stage >= 1 ? 0.62 : 0.42)) {
+      addSpike(startX + segLen * 0.72, 0, stage >= 2 ? 4 : 3);
     }
 
-    // Enemies
-    if (generatedUntilX > 12) {
-      const r = Math.random();
-      if (stage >= 1) {
-        const pool = stage >= 2 ? ['sher', 'kutta', 'monkey', 'wisp'] : ['sher', 'kutta', 'monkey', 'crawler', 'wisp'];
-        const kind = pool[Math.floor(Math.random() * pool.length)];
-        spawnEnemy(startX + segLen * 0.6, kind === 'wisp' ? 2.2 : 0, kind, stage);
-      } else {
-        if (r < 0.55) {
-          spawnEnemy(startX + segLen * 0.6, 0, 'crawler', stage);
-        } else if (r < 0.85) {
-          spawnEnemy(startX + segLen * 0.6, 2.2, 'wisp', stage);
-        } else {
-          spawnEnemy(startX + segLen * 0.6, 0, 'kutta', stage);
-        }
+    // Enemies: 3D Monkey, Sher, Snake, and Wisp
+    if (generatedUntilX > 14) {
+      const pool = ['monkey', 'sher', 'snake', 'wisp', 'crawler'];
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      const ex = startX + segLen * 0.65;
+      spawnEnemy(ex, kind === 'wisp' ? 2.6 : 0, kind, stage);
+
+      if (stage >= 1 && Math.random() < 0.45) {
+        const kind2 = ['monkey', 'sher', 'snake'][Math.floor(Math.random() * 3)];
+        spawnEnemy(startX + segLen * 0.85, 0, kind2, stage);
       }
     }
 
-    // Checkpoints every ~110m
-    if (Math.floor(startX / 110) > Math.floor((startX - segLen) / 110) && startX > 50) {
+    // Checkpoints every ~140m
+    if (Math.floor(startX / 140) > Math.floor((startX - segLen) / 140) && startX > 60) {
       spawnCheckpoint(startX + 2, 0);
     }
 
@@ -462,7 +619,7 @@ function generateChunk() {
   }
 }
 
-// Player & Game State
+// Player & Game State (Start with NO power-up: activePower = null)
 const player = {
   x: 0,
   y: 0.5,
@@ -480,8 +637,6 @@ const player = {
   attackCooldown: 0,
   shootTimer: 0,
   shootCooldown: 0,
-  wallChargeCooldown: 0,
-  powerCharge: 0,
   activePower: null,
   powerTimer: 0,
   checkpointX: 0,
@@ -504,9 +659,12 @@ function applyStageTheme(stageIdx) {
   hemiLight.color.setHex(s.hemiSky);
   hemiLight.groundColor.setHex(s.hemiGround);
   dirLight.color.setHex(s.dir);
-  mountainMat.color.setHex(s.mountain);
+  mountainFarMat.color.setHex(s.mountainFar);
+  mountainMidMat.color.setHex(s.mountainMid);
+  mountainNearMat.color.setHex(s.mountainNear);
   trunkMat.color.setHex(s.trunk);
   leafMat.color.setHex(s.leaf);
+  waterfallMat.color.setHex(s.water);
   applyHeroStageSuit(hero, stageIdx);
 }
 
@@ -519,6 +677,7 @@ function resetWorld() {
   hazards.length = 0;
   climbables.length = 0;
   chests.length = 0;
+  powerPickups.length = 0;
   checkpoints.length = 0;
   enemies.length = 0;
   projectiles.length = 0;
@@ -527,7 +686,8 @@ function resetWorld() {
   if (bossBarWrap) bossBarWrap.style.display = 'none';
 
   generatedUntilX = 0;
-  nextBossX = 485;
+  powerSpawnIdx = 0;
+  nextBossX = STAGE_LEN - 20;
   addPlatform(0, -1, 24, 2);
   generatedUntilX = 12;
 
@@ -546,8 +706,6 @@ function resetWorld() {
   player.attackCooldown = 0;
   player.shootTimer = 0;
   player.shootCooldown = 0;
-  player.wallChargeCooldown = 0;
-  player.powerCharge = 0;
   player.activePower = null;
   player.powerTimer = 0;
   player.checkpointX = 0;
@@ -577,23 +735,9 @@ function updateHUD() {
   if (hudPower) {
     if (player.activePower && player.powerTimer > 0) {
       hudPower.textContent = player.activePower + ' ' + Math.ceil(player.powerTimer) + 's';
-    } else if (player.powerCharge > 0) {
-      hudPower.textContent = 'CHG ' + player.powerCharge + '%';
     } else {
       hudPower.textContent = 'NONE';
     }
-  }
-}
-
-function addPowerCharge(amount, px, py) {
-  player.powerCharge = Math.min(100, player.powerCharge + amount);
-  if (player.powerCharge >= 100) {
-    player.powerCharge = 0;
-    const chosen = POWERS[Math.floor(Math.random() * POWERS.length)];
-    player.activePower = chosen;
-    player.powerTimer = 15;
-    sound.playChest();
-    spawnParticles(px, py, POWER_COLORS[chosen] || 0x38bdf8, 16, 6);
   }
 }
 
@@ -696,15 +840,22 @@ bindBtn('[data-action="power"]', 'power');
 
 function triggerJump() {
   if (!gameState.running || gameState.paused) return;
-  if (player.climbing) return;
+  if (player.climbing) {
+    player.climbing = false;
+    player.vy = 11.5;
+    sound.playJump();
+    return;
+  }
   if (player.grounded || player.jumpsLeft > 0) {
-    player.vy = player.activePower === 'DOUBLE_JUMP' ? 14.2 : 13.0;
+    player.vy = 13.4;
     if (!player.grounded) {
-      spawnParticles(player.x, player.y, 0xa855f7, 8, 3);
+      spawnParticles(player.x, player.y, 0x38bdf8, 8, 3);
+      sound.playDoubleJump();
+    } else {
+      sound.playJump();
     }
     player.grounded = false;
     player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
-    sound.playJump();
   }
 }
 
@@ -714,7 +865,6 @@ function triggerAttack() {
   player.attackCooldown = 0.34;
   sound.playSlash();
 
-  // Sword hitbox
   const hitX = player.x + player.facing * 1.15;
   const hitY = player.y + 0.9;
   for (let i = enemies.length - 1; i >= 0; i--) {
@@ -723,7 +873,7 @@ function triggerAttack() {
       damageEnemy(i, player.activePower === 'FIRE' ? 2 : 1);
     }
   }
-  if (boss && Math.abs(boss.x - hitX) < 2.2 && Math.abs(boss.y + 1.8 - hitY) < 2.5) {
+  if (boss && Math.abs(boss.x - hitX) < 2.4 && Math.abs(boss.y + 1.8 - hitY) < 2.6) {
     damageBoss(player.activePower === 'FIRE' ? 2 : 1);
   }
 }
@@ -734,7 +884,7 @@ function triggerShoot() {
   player.shootTimer = 0.16;
   sound._tone(740, 320, 0.06, 'square', 0.12);
 
-  const mesh = createBulletMesh();
+  const mesh = createBulletMesh(false);
   const bx = player.x + player.facing * 0.75;
   const by = player.y + (player.crouching ? 0.65 : 1.05);
   mesh.position.set(bx, by, 0);
@@ -755,34 +905,34 @@ function triggerShoot() {
 
 function triggerPower() {
   if (!gameState.running || gameState.paused || !player.activePower) return;
-  if (player.activePower === 'FIRE' || player.activePower === 'ICE') {
-    const color = POWER_COLORS[player.activePower];
+  if (player.activePower === 'FIRE') {
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 10, 10),
-      new THREE.MeshBasicMaterial({ color })
+      new THREE.SphereGeometry(0.36, 10, 10),
+      new THREE.MeshBasicMaterial({ color: POWER_COLORS.FIRE })
     );
     mesh.position.set(player.x + player.facing * 0.8, player.y + 1, 0);
     scene.add(mesh);
     projectiles.push({
       type: 'wave',
-      power: player.activePower,
+      power: 'FIRE',
       mesh,
       x: mesh.position.x,
       y: mesh.position.y,
-      vx: player.facing * 16,
+      vx: player.facing * 17,
       vy: 0,
-      life: 1.5
+      life: 1.5,
+      damage: 3
     });
-    sound.playChest();
+    sound.playPower('FIRE');
   } else if (player.activePower === 'LIGHTNING') {
-    sound.playChest();
+    sound.playPower('LIGHTNING');
     spawnParticles(player.x, player.y + 1.5, 0xfacc15, 22, 8);
     for (let i = enemies.length - 1; i >= 0; i--) {
-      if (Math.abs(enemies[i].x - player.x) < 9) {
+      if (Math.abs(enemies[i].x - player.x) < 10) {
         damageEnemy(i, 3);
       }
     }
-    if (boss && Math.abs(boss.x - player.x) < 10) {
+    if (boss && Math.abs(boss.x - player.x) < 11) {
       damageBoss(3);
     }
   }
@@ -795,8 +945,7 @@ function damageEnemy(idx, dmg) {
   sound.playEnemyHit();
   spawnParticles(en.x, en.y + 0.6, 0xf43f5e, 10, 4);
   if (en.hp <= 0) {
-    gameState.score += en.scoreVal || 80;
-    addPowerCharge(25, en.x, en.y + 0.6);
+    gameState.score += en.scoreVal || 90;
     worldGroup.remove(en.mesh);
     enemies.splice(idx, 1);
   }
@@ -807,16 +956,16 @@ function damageBoss(dmg) {
   boss.hp -= dmg;
   boss.hitFlash = 0.2;
   sound.playEnemyHit();
-  spawnParticles(boss.x, boss.y + 1.8, 0x34d399, 14, 5);
+  spawnParticles(boss.x, boss.y + 1.8, 0xfbbf24, 14, 5);
   if (bossHpFill) bossHpFill.style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
   if (boss.hp <= 0) {
-    gameState.score += 1000;
-    addPowerCharge(50, boss.x, boss.y + 2);
-    spawnParticles(boss.x, boss.y + 2, 0xfbbf24, 40, 9);
+    gameState.score += 1200;
+    spawnParticles(boss.x, boss.y + 2, 0xfbbf24, 42, 9);
     worldGroup.remove(boss.mesh);
     boss = null;
     if (bossBarWrap) bossBarWrap.style.display = 'none';
     sound.playVictory();
+    showBanner('BOSS DEFEATED! +1200');
   }
 }
 
@@ -841,16 +990,20 @@ function damagePlayer(amount = 1) {
     endGame(false);
   }
 }
+
 let lastStartTap = 0;
-// UI Buttons
-function startGame() { const now = Date.now(); if (now - lastStartTap < 300) return; lastStartTap = now;
+function startGame() {
+  const now = Date.now();
+  if (now - lastStartTap < 300) return;
+  lastStartTap = now;
   sound._ensureCtx();
+  sound.startBGM();
   if (overlay) overlay.classList.add('hidden');
   if (btnResume) btnResume.style.display = 'none';
   resetWorld();
   gameState.running = true;
   gameState.paused = false;
-  showBanner('ZONE 1: SHRINE GROVE');
+  showBanner('ZONE 1: ' + STAGES[0].name.toUpperCase());
 }
 
 if (btnStart) {
@@ -858,7 +1011,11 @@ if (btnStart) {
   btnStart.addEventListener('touchend', (e) => {
     e.preventDefault();
     startGame();
-  }, { passive: false }); btnStart.addEventListener('pointerup', (e) => { e.preventDefault(); startGame(); });
+  }, { passive: false });
+  btnStart.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    startGame();
+  });
 }
 
 function togglePause() {
@@ -906,10 +1063,11 @@ if (btnGfx) {
 
 function endGame(victory) {
   gameState.running = false;
-  if (modalTitle) modalTitle.textContent = victory ? 'FOREST SAVED!' : 'FALLEN IN BATTLE';
+  sound.stopBGM();
+  if (modalTitle) modalTitle.textContent = victory ? 'REALM SAVED!' : 'FALLEN IN BATTLE';
   if (modalSub) {
     modalSub.innerHTML = victory
-      ? 'You defeated the Sylvan Golem &amp; reached <b>' + Math.floor(gameState.maxDist) + ' m</b>! Score: <b>' + gameState.score + '</b>'
+      ? 'You defeated the Animal Bosses &amp; reached <b>' + Math.floor(gameState.maxDist) + ' m</b>! Score: <b>' + gameState.score + '</b>'
       : 'Distance: <b>' + Math.floor(gameState.maxDist) + ' m</b> · Score: <b>' + gameState.score + '</b><br/>Aric will rise again from the shadows.';
   }
   if (btnStart) btnStart.textContent = 'PLAY AGAIN';
@@ -928,12 +1086,31 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
+  const time = now / 1000;
+
+  // Animate Waterfalls even on title screen
+  for (const wf of waterfalls) {
+    for (let i = 0; i < wf.streaks.length; i++) {
+      const st = wf.streaks[i];
+      st.position.y -= dt * 5.2;
+      if (st.position.y < -1.0) st.position.y = wf.maxH;
+    }
+    wf.splash.scale.x = 1.45 + Math.sin(time * 8) * 0.15;
+  }
+
+  // Wrap parallax items so background never runs out
+  for (const item of parallaxItems) {
+    if (item.mesh.position.x < camera.position.x - 65) {
+      item.mesh.position.x += item.span;
+    } else if (item.mesh.position.x > camera.position.x + item.span - 50) {
+      item.mesh.position.x -= item.span;
+    }
+  }
+
   if (!gameState.running || gameState.paused) {
     renderer.render(scene, camera);
     return;
   }
-
-  const time = now / 1000;
 
   // Cooldowns & timers
   if (player.invuln > 0) player.invuln -= dt;
@@ -941,7 +1118,6 @@ function loop(now) {
   if (player.attackCooldown > 0) player.attackCooldown -= dt;
   if (player.shootTimer > 0) player.shootTimer -= dt;
   if (player.shootCooldown > 0) player.shootCooldown -= dt;
-  if (player.wallChargeCooldown > 0) player.wallChargeCooldown -= dt;
 
   if (input.shoot && player.shootCooldown <= 0) {
     triggerShoot();
@@ -954,16 +1130,16 @@ function loop(now) {
     }
   }
 
-  // Climb check
+  // Ladder Climb check
   let nearClimbable = null;
   for (const c of climbables) {
-    if (Math.abs(player.x - c.x) < 0.75 && player.y >= c.y - 0.4 && player.y <= c.y + c.h) {
+    if (Math.abs(player.x - c.x) < 0.85 && player.y >= c.y - 0.5 && player.y <= c.y + c.h + 0.3) {
       nearClimbable = c;
       break;
     }
   }
 
-  if (nearClimbable && (input.up || input.jump)) {
+  if (nearClimbable && (input.up || (input.down && !player.grounded))) {
     player.climbing = true;
     player.grounded = false;
     player.crouching = false;
@@ -975,7 +1151,7 @@ function loop(now) {
   player.crouching = player.grounded && !player.climbing && input.down;
 
   // Horizontal movement
-  const baseSpeed = player.crouching ? 4.4 : 7.6;
+  const baseSpeed = player.crouching ? 4.4 : 7.8;
   if (input.left) {
     player.vx = -baseSpeed;
     player.facing = -1;
@@ -989,10 +1165,10 @@ function loop(now) {
 
   // Vertical movement & gravity
   if (player.climbing) {
-    if (input.up || input.jump) {
-      player.vy = 6.2;
+    if (input.up) {
+      player.vy = 6.4;
     } else if (input.down) {
-      player.vy = -5.0;
+      player.vy = -5.4;
     } else {
       player.vy = 0;
     }
@@ -1007,7 +1183,7 @@ function loop(now) {
 
   // Arena bounds when boss active
   if (boss) {
-    player.x = Math.max(boss.arenaX - 14, Math.min(boss.arenaX + 14, player.x));
+    player.x = Math.max(boss.arenaX - 15, Math.min(boss.arenaX + 15, player.x));
   } else {
     player.x = Math.max(-8, player.x);
   }
@@ -1020,26 +1196,16 @@ function loop(now) {
         player.y = p.top;
         player.vy = 0;
         player.grounded = true;
-        player.jumpsLeft = player.activePower === 'DOUBLE_JUMP' ? 3 : 2;
+        player.climbing = false;
+        player.jumpsLeft = 2;
       } else if (player.vy > 0 && prevY + 1.6 <= p.bottom + 0.15 && player.y + 1.6 > p.bottom) {
         player.y = p.bottom - 1.6;
         player.vy = 0;
       } else if (player.y < p.top - 0.08 && player.y + 1.6 > p.bottom) {
-        // Horizontal wall impact
         if (prevX <= p.x && player.x + 0.35 > p.left) {
           player.x = p.left - 0.35;
-          if (player.wallChargeCooldown <= 0) {
-            player.wallChargeCooldown = 0.8;
-            addPowerCharge(15, player.x, player.y + 0.8);
-            spawnParticles(player.x, player.y + 0.8, 0xfbbf24, 8, 4);
-          }
         } else if (prevX > p.x && player.x - 0.35 < p.right) {
           player.x = p.right + 0.35;
-          if (player.wallChargeCooldown <= 0) {
-            player.wallChargeCooldown = 0.8;
-            addPowerCharge(15, player.x, player.y + 0.8);
-            spawnParticles(player.x, player.y + 0.8, 0xfbbf24, 8, 4);
-          }
         }
       }
     }
@@ -1055,16 +1221,18 @@ function loop(now) {
     }
   }
 
-  // Track max distance, score & multi-stage progression every 250m
+  // Track max distance, score & stage progression
   if (player.x > gameState.maxDist) {
     gameState.score += Math.floor((player.x - gameState.maxDist) * 10);
     gameState.maxDist = player.x;
   }
-  const newStage = Math.floor(Math.max(0, player.x) / 250);
+  const newStage = Math.floor(Math.max(0, player.x) / STAGE_LEN);
   if (newStage !== gameState.stage) {
     gameState.stage = newStage;
     applyStageTheme(newStage);
     sound.playChest();
+    const s = STAGES[Math.min(newStage, STAGES.length - 1)];
+    showBanner('ZONE ' + (newStage + 1) + ': ' + s.name.toUpperCase());
     spawnParticles(player.x, player.y + 1.2, 0xfbbf24, 24, 7);
   }
 
@@ -1073,12 +1241,26 @@ function loop(now) {
   // Hazards
   for (const h of hazards) {
     if (Math.abs(player.x - h.x) < h.w / 2 + 0.25 && Math.abs(player.y - h.y) < 0.7) {
-      if (player.wallChargeCooldown <= 0) {
-        player.wallChargeCooldown = 0.8;
-        addPowerCharge(15, player.x, player.y + 0.6);
-        spawnParticles(player.x, player.y + 0.6, 0xfbbf24, 8, 4);
-      }
       damagePlayer(1);
+    }
+  }
+
+  // Power-Up Pickups (3 power types placed in level)
+  for (const pk of powerPickups) {
+    if (!pk.collected) {
+      pk.mesh.userData.orb.rotation.y += dt * 2.4;
+      pk.mesh.userData.ring.rotation.x += dt * 1.8;
+      pk.mesh.position.y = pk.y + Math.sin(time * 3.5 + pk.x) * 0.16;
+      if (Math.abs(player.x - pk.x) < 1.0 && Math.abs(player.y + 0.6 - (pk.y + 0.7)) < 1.3) {
+        pk.collected = true;
+        pk.mesh.visible = false;
+        player.activePower = pk.kind;
+        player.powerTimer = 18;
+        gameState.score += 200;
+        sound.playPower(pk.kind);
+        showBanner('POWER: ' + pk.kind + '!');
+        spawnParticles(pk.x, pk.y + 0.8, POWER_COLORS[pk.kind] || 0xfbbf24, 20, 6);
+      }
     }
   }
 
@@ -1091,9 +1273,10 @@ function loop(now) {
         c.mesh.userData.gem.visible = false;
         const chosen = POWERS[Math.floor(Math.random() * POWERS.length)];
         player.activePower = chosen;
-        player.powerTimer = 15;
+        player.powerTimer = 18;
         gameState.score += 150;
         sound.playChest();
+        showBanner('CHEST POWER: ' + chosen + '!');
         spawnParticles(c.x, c.y + 1, POWER_COLORS[chosen], 18, 6);
       }
     }
@@ -1113,9 +1296,11 @@ function loop(now) {
     }
   }
 
-  // Enemies update
+  // Enemies update (blocked by walls/pillars + enemy shooting)
   for (let i = enemies.length - 1; i >= 0; i--) {
     const en = enemies[i];
+    const prevEnX = en.x;
+
     if (en.kind === 'wisp') {
       en.x += en.vx * dt;
       en.y = en.baseY + Math.sin(time * 3 + en.baseX) * 0.5;
@@ -1124,8 +1309,49 @@ function loop(now) {
     } else {
       en.x += en.vx * dt;
       if (Math.abs(en.x - en.baseX) > en.range) en.vx *= -1;
+
+      // Wall/Pillar collision for enemies
+      for (const p of platforms) {
+        if (p.top > en.y + 0.25 && p.bottom < en.y + 1.2) {
+          if (en.x + 0.55 > p.left && en.x - 0.55 < p.right) {
+            en.x = prevEnX <= p.x ? p.left - 0.55 : p.right + 0.55;
+            en.vx *= -1;
+            break;
+          }
+        }
+      }
+
       en.mesh.rotation.y = en.vx < 0 ? 0 : Math.PI;
+      if (en.kind === 'snake' && en.mesh.userData.segments) {
+        en.mesh.userData.segments.forEach((seg, idx) => {
+          seg.position.z = Math.sin(time * 8 + idx * 0.9) * 0.14;
+        });
+      }
     }
+
+    // Monkey & Snake shoot enemy bullets when player is nearby
+    if ((en.kind === 'monkey' || en.kind === 'snake') && Math.abs(player.x - en.x) < 12) {
+      en.shootTimer -= dt;
+      if (en.shootTimer <= 0) {
+        en.shootTimer = 2.4 + Math.random() * 1.4;
+        const dir = player.x < en.x ? -1 : 1;
+        const bMesh = createBulletMesh(true);
+        const bx = en.x + dir * 0.7;
+        const by = en.y + 0.85;
+        bMesh.position.set(bx, by, 0);
+        scene.add(bMesh);
+        projectiles.push({
+          type: 'enemy',
+          mesh: bMesh,
+          x: bx,
+          y: by,
+          vx: dir * 11,
+          vy: 0,
+          life: 2.2
+        });
+      }
+    }
+
     en.mesh.position.set(en.x, en.y, 0);
 
     if (en.hitFlash > 0) {
@@ -1144,22 +1370,24 @@ function loop(now) {
   // Boss AI
   if (boss) {
     boss.mesh.userData.core.rotation.y += dt * 2.5;
+    boss.mesh.userData.armL.rotation.z = Math.sin(time * 4) * 0.35;
+    boss.mesh.userData.armR.rotation.z = -Math.sin(time * 4) * 0.35;
     boss.attackTimer -= dt;
     if (boss.attackTimer <= 0) {
-      boss.attackTimer = 2.1;
+      boss.attackTimer = 1.9;
       const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.38, 10, 10),
+        new THREE.SphereGeometry(0.42, 10, 10),
         new THREE.MeshBasicMaterial({ color: 0xf43f5e })
       );
-      orb.position.set(boss.x - 1, boss.y + 1.8, 0);
-      scene.add(orb);
       const dir = player.x < boss.x ? -1 : 1;
+      orb.position.set(boss.x + dir * 1.2, boss.y + 1.8, 0);
+      scene.add(orb);
       projectiles.push({
         type: 'boss',
         mesh: orb,
         x: orb.position.x,
         y: orb.position.y,
-        vx: dir * 9.5,
+        vx: dir * 10.5,
         vy: 0,
         life: 3.0
       });
@@ -1172,12 +1400,12 @@ function loop(now) {
       boss.mesh.visible = true;
     }
 
-    if (Math.abs(player.x - boss.x) < 1.4 && Math.abs(player.y - boss.y) < 2.8) {
+    if (Math.abs(player.x - boss.x) < 1.5 && Math.abs(player.y - boss.y) < 3.0) {
       damagePlayer(1);
     }
   }
 
-  // Projectiles update
+  // Projectiles update (ALL bullets blocked by walls/pillars)
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const pr = projectiles[i];
     pr.life -= dt;
@@ -1186,12 +1414,25 @@ function loop(now) {
     pr.mesh.position.set(pr.x, pr.y, 0);
 
     let remove = pr.life <= 0;
-    if (pr.type === 'boss') {
-      if (Math.abs(pr.x - player.x) < 0.65 && Math.abs(pr.y - (player.y + 1)) < 0.9) {
+
+    // Block both hero & enemy bullets with walls/pillars/platforms
+    if (!remove) {
+      for (const p of platforms) {
+        if (pr.x + 0.16 > p.left && pr.x - 0.16 < p.right && pr.y + 0.16 > p.bottom && pr.y - 0.16 < p.top) {
+          remove = true;
+          spawnParticles(pr.x, pr.y, 0xfbbf24, 5, 2.5);
+          break;
+        }
+      }
+    }
+
+    if (!remove && (pr.type === 'boss' || pr.type === 'enemy')) {
+      const hitH = player.crouching ? 0.65 : 1.05;
+      if (Math.abs(pr.x - player.x) < 0.65 && Math.abs(pr.y - (player.y + hitH)) < 0.85) {
         damagePlayer(1);
         remove = true;
       }
-    } else if (pr.type === 'wave' || pr.type === 'bullet') {
+    } else if (!remove && (pr.type === 'wave' || pr.type === 'bullet')) {
       const dmg = pr.damage || 2;
       for (let j = enemies.length - 1; j >= 0; j--) {
         if (Math.abs(pr.x - enemies[j].x) < 0.9 && Math.abs(pr.y - (enemies[j].y + 0.5)) < 1.1) {
@@ -1200,7 +1441,7 @@ function loop(now) {
           break;
         }
       }
-      if (!remove && boss && Math.abs(pr.x - boss.x) < 1.6 && Math.abs(pr.y - (boss.y + 1.8)) < 2.2) {
+      if (!remove && boss && Math.abs(pr.x - boss.x) < 1.7 && Math.abs(pr.y - (boss.y + 1.8)) < 2.4) {
         damageBoss(dmg);
         remove = true;
       }
@@ -1243,7 +1484,7 @@ function loop(now) {
 
   // Camera follow
   const targetCamX = boss ? boss.arenaX : player.x + 3.2;
-  const targetCamY = Math.max(3.6, player.y + 2.8);
+  const targetCamY = Math.max(3.8, player.y + 2.8);
   camera.position.x += (targetCamX - camera.position.x) * 0.1;
   camera.position.y += (targetCamY - camera.position.y) * 0.08;
   camera.lookAt(camera.position.x, camera.position.y - 0.8, 0);
