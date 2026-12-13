@@ -4,8 +4,11 @@ import { sound } from './audio.js';
 import {
   createHeroAric,
   animateHero,
+  applyHeroStageSuit,
   createThornCrawler,
   createCanopyWisp,
+  createBeastEnemy,
+  createBulletMesh,
   createSylvanGolem,
   createPowerChest,
   createCheckpointFlag
@@ -25,53 +28,119 @@ const POWER_COLORS = {
   FIRE: 0xf97316,
   ICE: 0x38bdf8,
   SHIELD: 0x22d3ee,
-  DOUBLE_JUMP: 0x4ade80,
+  DOUBLE_JUMP: 0xa855f7,
   LIGHTNING: 0xfacc15
 };
 
+const STAGES = [
+  {
+    name: 'Shrine Grove',
+    suit: 'Spider-Agile',
+    bg: 0x52b788,
+    fog: 0x52b788,
+    ambient: 0xd8f3dc,
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x2d6a4f,
+    dir: 0xfffbeb,
+    mountain: 0x2d6a4f,
+    trunk: 0x6b4f35,
+    leaf: 0x40916c
+  },
+  {
+    name: 'Snow Mountain / Pahad',
+    suit: 'Iron-Armored',
+    bg: 0x93c5fd,
+    fog: 0xbfdbfe,
+    ambient: 0xe0f2fe,
+    hemiSky: 0xffffff,
+    hemiGround: 0x64748b,
+    dir: 0xf8fafc,
+    mountain: 0x64748b,
+    trunk: 0x475569,
+    leaf: 0xe2e8f0
+  },
+  {
+    name: 'Jwalamukhi Volcano',
+    suit: 'Hulk-Titan',
+    bg: 0x7f1d1d,
+    fog: 0x991b1b,
+    ambient: 0xfed7aa,
+    hemiSky: 0xfb923c,
+    hemiGround: 0x450a0a,
+    dir: 0xfde68a,
+    mountain: 0x450a0a,
+    trunk: 0x292524,
+    leaf: 0xea580c
+  },
+  {
+    name: 'Sky Shrine Citadel',
+    suit: 'Overdrive',
+    bg: 0x38bdf8,
+    fog: 0x7dd3fc,
+    ambient: 0xf3e8ff,
+    hemiSky: 0xfaf5ff,
+    hemiGround: 0x6b21a8,
+    dir: 0xffffff,
+    mountain: 0x4c1d95,
+    trunk: 0x312e81,
+    leaf: 0xc084fc
+  }
+];
+
 // DOM Elements
 const canvas = document.getElementById('game-canvas');
-const hudDist = document.getElementById('hud-dist');
-const hudLives = document.getElementById('hud-lives');
-const hudPower = document.getElementById('hud-power');
-const hudBest = document.getElementById('hud-best');
-const hudZone = document.getElementById('hud-zone');
-const bossBarWrap = document.getElementById('boss-bar-wrap');
-const bossHpFill = document.getElementById('boss-hp-fill');
-const bannerMsg = document.getElementById('banner-msg');
-const overlay = document.getElementById('overlay');
-const modalTitle = document.getElementById('modal-title');
-const modalSub = document.getElementById('modal-sub');
-const btnStart = document.getElementById('btn-start');
-const btnCheckpoint = document.getElementById('btn-checkpoint');
-const btnGfx = document.getElementById('btn-gfx');
-const btnMute = document.getElementById('btn-mute');
-const btnPause = document.getElementById('btn-pause');
+const hud = document.getElementById('hud');
+const touchControls = document.getElementById('touch-controls');
+const titleScreen = document.getElementById('title-screen');
+const pauseScreen = document.getElementById('pause-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
 
-// Three.js Setup
+const hpBar = document.getElementById('hp-bar');
+const hpText = document.getElementById('hp-text');
+const scoreText = document.getElementById('score-text');
+const distText = document.getElementById('dist-text');
+const powerBadge = document.getElementById('power-badge');
+const powerNameEl = document.getElementById('power-name');
+const powerTimerEl = document.getElementById('power-timer');
+const bossHud = document.getElementById('boss-hud');
+const bossBar = document.getElementById('boss-bar');
+
+// Three.js Renderer, Scene & Camera
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x071a11);
-scene.fog = new THREE.FogExp2(0x071a11, 0.022);
+scene.background = new THREE.Color(STAGES[0].bg);
+scene.fog = new THREE.FogExp2(STAGES[0].fog, 0.015);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 140);
-camera.position.set(0, 4.2, 13.5);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
+camera.position.set(0, 4.2, 14.5);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
 
 // Lights
-const hemiLight = new THREE.HemisphereLight(0x86efac, 0x064e3b, 0.75);
+const ambientLight = new THREE.AmbientLight(STAGES[0].ambient, 0.85);
+scene.add(ambientLight);
+
+const hemiLight = new THREE.HemisphereLight(STAGES[0].hemiSky, STAGES[0].hemiGround, 1.15);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfef3c7, 1.35);
-dirLight.position.set(8, 16, 10);
+const dirLight = new THREE.DirectionalLight(STAGES[0].dir, 1.85);
+dirLight.position.set(8, 18, 12);
 dirLight.castShadow = true;
-dirLight.shadow.mapSize.set(1024, 1024);
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
 dirLight.shadow.camera.near = 1;
-dirLight.shadow.camera.far = 45;
+dirLight.shadow.camera.far = 50;
 const d = 18;
 dirLight.shadow.camera.left = -d;
 dirLight.shadow.camera.right = d;
@@ -80,779 +149,986 @@ dirLight.shadow.camera.bottom = -d;
 scene.add(dirLight);
 scene.add(dirLight.target);
 
-const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
 rimLight.position.set(-10, 6, -8);
 scene.add(rimLight);
 
-// Graphics Mode
-let lowGfx = false;
-function applyGraphicsMode() {
-  const dpr = lowGfx ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = !lowGfx;
-  dirLight.castShadow = !lowGfx;
-  bgFarGroup.visible = !lowGfx;
-  btnGfx.textContent = lowGfx ? 'GFX: LOW' : 'GFX: HIGH';
-}
+// Parallax Background Layers
+const parallaxGroup = new THREE.Group();
+scene.add(parallaxGroup);
 
-// Parallax 3D Depth Layers
-const bgFarGroup = new THREE.Group();
-const bgMidGroup = new THREE.Group();
-scene.add(bgFarGroup);
-scene.add(bgMidGroup);
+const mountainMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountain, roughness: 0.85 });
+const trunkMat = new THREE.MeshStandardMaterial({ color: STAGES[0].trunk, roughness: 0.8 });
+const leafMat = new THREE.MeshStandardMaterial({ color: STAGES[0].leaf, roughness: 0.7 });
 
 function buildParallax() {
-  const mountainMat = new THREE.MeshStandardMaterial({ color: 0x062c1b, roughness: 0.95 });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 });
+  for (let i = -20; i <= 140; i += 14) {
+    const mHeight = 9 + ((Math.abs(i) * 7) % 8);
+    const m = new THREE.Mesh(new THREE.ConeGeometry(8, mHeight, 6), mountainMat);
+    m.position.set(i, mHeight / 2 - 2, -26 - (Math.abs(i) % 5));
+    parallaxGroup.add(m);
+  }
 
-  for (let i = -2; i < 45; i++) {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(5 + (i % 3) * 1.5, 11 + (i % 4) * 2, 6), mountainMat);
-    hill.position.set(i * 14, 1.5, -22 - (i % 2) * 5);
-    bgFarGroup.add(hill);
-
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 5, 7), trunkMat);
-    trunk.position.y = 2.5;
-    tree.add(trunk);
-    const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.5, 7), leafMat);
-    canopy.position.y = 5.6;
-    tree.add(canopy);
-    tree.position.set(i * 11 + 3, -1, -8 - (i % 3) * 3);
-    bgMidGroup.add(tree);
+  for (let i = -15; i <= 140; i += 7) {
+    const h = 5 + (Math.abs(i * 3) % 4);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, h, 7), trunkMat);
+    trunk.position.set(i, h / 2 - 1, -9 - (Math.abs(i) % 4));
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 1), leafMat);
+    crown.position.set(i, h - 0.6, trunk.position.z);
+    parallaxGroup.add(trunk, crown);
   }
 }
 buildParallax();
 
-// Game State
-let running = false;
-let paused = false;
-let time = 0;
-let bestDist = Number(localStorage.getItem('sbr_best_dist') || 0);
-let checkpointReached = false;
+// Game World State
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
 
 const hero = createHeroAric();
 scene.add(hero);
 
-const player = {
-  x: 0,
-  y: 2,
-  vx: 0,
-  vy: 0,
-  facing: 1,
-  grounded: false,
-  jumpsLeft: 1,
-  lives: 3,
-  invulnTimer: 0,
-  slashTimer: 0,
-  powerTimer: 0,
-  activePower: null,
-  hasShield: false,
-  dashTimer: 0
-};
+const platforms = [];
+const hazards = [];
+const climbables = [];
+const chests = [];
+const checkpoints = [];
+const enemies = [];
+const projectiles = [];
+const particles = [];
 
-// Level Collections
-let platforms = [];
-let hazards = [];
-let chests = [];
-let enemies = [];
-let projectiles = [];
-let particles = [];
-let boss = null;
-let checkpointObj = null;
-let generatedUntilX = 0;
-let worldGroup = new THREE.Group();
-scene.add(worldGroup);
-
-// Materials
-const platMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.75 });
-const dirtMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
-const moveMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.45, metalness: 0.3 });
-const crumbleMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
-const spikeMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.6, roughness: 0.3 });
-const lavaMat = new THREE.MeshStandardMaterial({
-  color: 0xf97316,
-  emissive: 0xea580c,
-  emissiveIntensity: 1.5,
+const platMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.75 });
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.55 });
+const goldMat = new THREE.MeshStandardMaterial({
+  color: 0xfbbf24,
+  emissive: 0x92400e,
+  emissiveIntensity: 0.3,
+  metalness: 0.6,
   roughness: 0.3
 });
+const vineMat = new THREE.MeshStandardMaterial({
+  color: 0x10b981,
+  emissive: 0x047857,
+  emissiveIntensity: 0.45,
+  roughness: 0.5
+});
 
-function showBanner(text) {
-  bannerMsg.textContent = text;
-  bannerMsg.classList.add('show');
-  setTimeout(() => bannerMsg.classList.remove('show'), 2200);
+function addPlatform(x, y, w, h, isGold = false) {
+  const grp = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), isGold ? goldMat : platMat);
+  base.receiveShadow = true;
+  base.castShadow = true;
+  grp.add(base);
+
+  if (!isGold) {
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.24, 3.3), grassMat);
+    top.position.y = h / 2 - 0.08;
+    top.receiveShadow = true;
+    grp.add(top);
+  }
+
+  grp.position.set(x, y, 0);
+  worldGroup.add(grp);
+  platforms.push({ x, y, w, h, left: x - w / 2, right: x + w / 2, top: y + h / 2, bottom: y - h / 2, mesh: grp });
 }
 
-function spawnParticles(x, y, colorHex, count = 10) {
-  const actualCount = lowGfx ? Math.max(3, Math.floor(count / 2)) : count;
-  const geo = new THREE.OctahedronGeometry(0.1, 0);
-  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-  for (let i = 0; i < actualCount; i++) {
+function addSpike(x, y, count = 3) {
+  const grp = new THREE.Group();
+  const spikeMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,
+    emissive: 0x9f1239,
+    emissiveIntensity: 0.6
+  });
+  for (let i = 0; i < count; i++) {
+    const s = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 6), spikeMat);
+    s.position.set((i - (count - 1) / 2) * 0.46, 0.36, 0);
+    grp.add(s);
+  }
+  grp.position.set(x, y, 0);
+  worldGroup.add(grp);
+  hazards.push({ x, y, w: count * 0.45, h: 0.7, mesh: grp });
+}
+
+function addClimbable(x, y, h = 4.5) {
+  const grp = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, h, 8), vineMat);
+  pole.position.y = h / 2;
+  grp.add(pole);
+  for (let i = 0.6; i < h; i += 0.9) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.06, 6, 12), goldMat);
+    ring.position.y = i;
+    ring.rotation.x = Math.PI / 2;
+    grp.add(ring);
+  }
+  grp.position.set(x, y, 0);
+  worldGroup.add(grp);
+  climbables.push({ x, y, w: 0.9, h, mesh: grp });
+}
+
+function spawnChest(x, y) {
+  const mesh = createPowerChest();
+  mesh.position.set(x, y, 0);
+  worldGroup.add(mesh);
+  chests.push({ x, y, opened: false, mesh });
+}
+
+function spawnCheckpoint(x, y) {
+  const mesh = createCheckpointFlag();
+  mesh.position.set(x, y, 0);
+  worldGroup.add(mesh);
+  checkpoints.push({ x, y, reached: false, mesh });
+}
+
+function spawnEnemy(x, y, kind = 'crawler', stage = 0) {
+  let mesh;
+  if (kind === 'wisp') {
+    mesh = createCanopyWisp();
+  } else if (kind === 'sher' || kind === 'kutta' || kind === 'monkey') {
+    mesh = createBeastEnemy(kind);
+  } else {
+    mesh = createThornCrawler();
+  }
+  mesh.position.set(x, y, 0);
+  worldGroup.add(mesh);
+
+  const extraHp = stage >= 2 ? 1 : 0;
+  const speedScale = stage >= 2 ? 1.25 : 1.0;
+
+  let hp = 2 + extraHp;
+  let speed = 2.6 * speedScale;
+  let scoreVal = 80;
+  if (kind === 'wisp') {
+    hp = 1 + extraHp;
+    speed = 2.2 * speedScale;
+    scoreVal = 70;
+  } else if (kind === 'sher') {
+    hp = 3 + extraHp;
+    speed = 4.0 * speedScale;
+    scoreVal = 150;
+  } else if (kind === 'kutta') {
+    hp = 2 + extraHp;
+    speed = 5.2 * speedScale;
+    scoreVal = 120;
+  } else if (kind === 'monkey') {
+    hp = 2 + extraHp;
+    speed = 4.4 * speedScale;
+    scoreVal = 130;
+  }
+
+  enemies.push({
+    kind,
+    mesh,
+    x,
+    y,
+    baseX: x,
+    baseY: y,
+    vx: -speed,
+    speed,
+    hp,
+    range: 4.5,
+    scoreVal,
+    hitFlash: 0
+  });
+}
+
+let boss = null;
+let nextBossX = 485;
+function spawnBoss(arenaX = 485, stage = 1) {
+  const mesh = createSylvanGolem();
+  mesh.position.set(arenaX, 0, 0);
+  worldGroup.add(mesh);
+  const maxHp = 22 + stage * 8;
+  boss = {
+    mesh,
+    x: arenaX,
+    y: 0,
+    hp: maxHp,
+    maxHp,
+    attackTimer: 1.5,
+    phase: 1,
+    hitFlash: 0,
+    arenaX
+  };
+  bossHud.classList.remove('hidden');
+  bossBar.style.width = '100%';
+}
+
+function spawnParticles(x, y, color, count = 10, speed = 4) {
+  const mat = new THREE.MeshBasicMaterial({ color });
+  const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+  for (let i = 0; i < count; i++) {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, (Math.random() - 0.5) * 0.6);
-    worldGroup.add(m);
+    scene.add(m);
     particles.push({
       mesh: m,
-      vx: (Math.random() - 0.5) * 7,
-      vy: Math.random() * 5 + 1,
-      life: 0.45 + Math.random() * 0.25
+      vx: (Math.random() - 0.5) * speed * 2,
+      vy: Math.random() * speed * 1.4 + 1,
+      life: 0.45 + Math.random() * 0.35
     });
   }
 }
 
-function addPlatform(x, y, w, type = 'normal') {
-  const g = new THREE.Group();
-  const topMat = type === 'moving' ? moveMat : type === 'crumble' ? crumbleMat : platMat;
-  const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.45, 2.6), topMat);
-  top.receiveShadow = true;
-  top.castShadow = true;
-  g.add(top);
-
-  const under = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.42, w * 0.28, 1.4, 6), dirtMat);
-  under.position.y = -0.9;
-  g.add(under);
-
-  g.position.set(x, y, 0);
-  worldGroup.add(g);
-
-  platforms.push({
-    mesh: g,
-    x,
-    y,
-    w,
-    h: 0.45,
-    type,
-    baseY: y,
-    phase: Math.random() * Math.PI * 2,
-    crumbleTimer: -1,
-    fallen: false
-  });
-}
-
-function addSpike(x, y) {
-  const g = new THREE.Group();
-  for (let i = -1; i <= 1; i++) {
-    const s = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 5), spikeMat);
-    s.position.set(i * 0.35, 0.28, 0);
-    g.add(s);
-  }
-  g.position.set(x, y + 0.22, 0);
-  worldGroup.add(g);
-  hazards.push({ mesh: g, x, y: y + 0.4, r: 0.55, type: 'spike' });
-}
-
-function addLavaPit(x, w) {
-  const lava = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, 2.8), lavaMat);
-  lava.position.set(x, -2.5, 0);
-  worldGroup.add(lava);
-  hazards.push({ mesh: lava, x, y: -2.2, w, type: 'lava' });
-}
-
-function addChest(x, y, powerType) {
-  const mesh = createPowerChest(POWER_COLORS[powerType]);
-  mesh.position.set(x, y + 0.22, 0);
-  worldGroup.add(mesh);
-  chests.push({ mesh, x, y: y + 0.5, powerType, opened: false });
-}
-
-function addEnemy(x, y, kind) {
-  const mesh = kind === 'wisp' ? createCanopyWisp() : createThornCrawler();
-  mesh.position.set(x, y + (kind === 'wisp' ? 1.6 : 0.22), 0);
-  worldGroup.add(mesh);
-  enemies.push({
-    mesh,
-    kind,
-    x,
-    y: y + (kind === 'wisp' ? 1.6 : 0.22),
-    baseX: x,
-    baseY: y + (kind === 'wisp' ? 1.6 : 0.22),
-    hp: kind === 'wisp' ? 2 : 2,
-    dir: -1,
-    shootTimer: 1.5 + Math.random(),
-    frozenTimer: 0
-  });
-}
+// Procedural Level Generator
+let generatedUntilX = 0;
 
 function generateChunk() {
-  while (generatedUntilX < player.x + 48 && generatedUntilX < 500) {
-    const distM = generatedUntilX;
-    const isEasy = distM < 200;
-    const gap = isEasy ? 1.6 + Math.random() * 1.4 : 2.2 + Math.random() * 2.1;
-    const width = isEasy ? 6 + Math.random() * 4 : 4.2 + Math.random() * 3.8;
-    const nextX = generatedUntilX + gap + width / 2;
-    const nextY = Math.max(-0.5, Math.min(3.2, (Math.random() - 0.45) * (isEasy ? 1.5 : 2.6)));
+  while (generatedUntilX < player.x + 52) {
+    const segLen = 10 + Math.floor(Math.random() * 6);
+    const stage = Math.floor(generatedUntilX / 250);
+    const isBossArena = Math.abs(generatedUntilX - nextBossX) < 25;
 
-    if (gap > 2.4) {
-      addLavaPit(generatedUntilX + gap / 2, gap + 0.8);
+    if (isBossArena) {
+      addPlatform(generatedUntilX + 18, -1, 38, 2, true);
+      spawnBoss(nextBossX + 8, stage);
+      generatedUntilX += 38;
+      nextBossX += 500;
+      continue;
     }
 
-    let platType = 'normal';
-    if (!isEasy) {
+    const gap = generatedUntilX > 20 ? (Math.random() < (stage >= 2 ? 0.5 : 0.35) ? 2.4 : 0) : 0;
+    const startX = generatedUntilX + gap;
+    addPlatform(startX + segLen / 2, -1, segLen, 2);
+
+    // Elevated platforms + climbables
+    if (Math.random() < 0.72) {
+      const pY = 2.1 + Math.random() * 1.8;
+      const pW = 4.2 + Math.random() * 2.5;
+      const pX = startX + segLen * 0.5;
+      addPlatform(pX, pY, pW, 0.6);
+      if (Math.random() < 0.45) {
+        addClimbable(pX - pW / 2 - 0.6, 0, pY + 1.4);
+      }
+      if (Math.random() < 0.42) {
+        spawnChest(pX, pY + 0.3);
+      }
+    }
+
+    // Wall / pillar obstacle (can also be impacted for power charge)
+    if (generatedUntilX > 18 && Math.random() < (stage >= 2 ? 0.45 : 0.28)) {
+      const wallH = 2.0 + Math.random() * 1.2;
+      addPlatform(startX + segLen * 0.3, wallH / 2, 1.3, wallH);
+    }
+
+    // Hazards
+    if (generatedUntilX > 15 && Math.random() < (stage >= 2 ? 0.6 : 0.4)) {
+      addSpike(startX + segLen * 0.7, 0, stage >= 2 ? 4 : 3);
+    }
+
+    // Enemies
+    if (generatedUntilX > 12) {
       const r = Math.random();
-      if (r < 0.2) platType = 'moving';
-      else if (r < 0.35) platType = 'crumble';
-    }
-
-    addPlatform(nextX, nextY, width, platType);
-
-    // 250m Checkpoint
-    if (distM < 250 && nextX >= 250 && !checkpointObj) {
-      checkpointObj = createCheckpointFlag();
-      checkpointObj.position.set(nextX, nextY + 0.22, 0);
-      worldGroup.add(checkpointObj);
-    }
-
-    // Power Chests
-    if (Math.random() < 0.32) {
-      const pType = POWERS[Math.floor(Math.random() * POWERS.length)];
-      addChest(nextX, nextY, pType);
-    }
-
-    // Hazards & Enemies
-    if (platType === 'normal' && width > 5) {
-      if (Math.random() < (isEasy ? 0.22 : 0.45)) {
-        addSpike(nextX + (Math.random() - 0.5) * 1.5, nextY);
-      }
-      if (Math.random() < (isEasy ? 0.35 : 0.65)) {
-        addEnemy(nextX + 1.0, nextY, Math.random() < 0.45 ? 'wisp' : 'crawler');
+      if (stage >= 1) {
+        const pool = stage >= 2 ? ['sher', 'kutta', 'monkey', 'wisp'] : ['sher', 'kutta', 'monkey', 'crawler', 'wisp'];
+        const kind = pool[Math.floor(Math.random() * pool.length)];
+        spawnEnemy(startX + segLen * 0.6, kind === 'wisp' ? 2.2 : 0, kind, stage);
+      } else {
+        if (r < 0.55) {
+          spawnEnemy(startX + segLen * 0.6, 0, 'crawler', stage);
+        } else if (r < 0.85) {
+          spawnEnemy(startX + segLen * 0.6, 2.2, 'wisp', stage);
+        } else {
+          spawnEnemy(startX + segLen * 0.6, 0, 'kutta', stage);
+        }
       }
     }
 
-    generatedUntilX = nextX + width / 2;
-  }
+    // Checkpoints every ~110m
+    if (Math.floor(startX / 110) > Math.floor((startX - segLen) / 110) && startX > 50) {
+      spawnCheckpoint(startX + 2, 0);
+    }
 
-  // 500m Boss Arena
-  if (generatedUntilX >= 500 && !boss) {
-    addPlatform(510, 0, 22, 'normal');
-    const bossMesh = createSylvanGolem();
-    bossMesh.position.set(517, 0.22, 0);
-    worldGroup.add(bossMesh);
-    boss = {
-      mesh: bossMesh,
-      x: 517,
-      y: 0.22,
-      hp: 18,
-      maxHp: 18,
-      actionTimer: 2.0,
-      active: false,
-      defeated: false
-    };
+    generatedUntilX = startX + segLen;
   }
 }
 
-function resetWorld(fromCheckpoint = false) {
-  scene.remove(worldGroup);
-  worldGroup = new THREE.Group();
-  scene.add(worldGroup);
+// Player & Game State
+const player = {
+  x: 0,
+  y: 0.5,
+  vx: 0,
+  vy: 0,
+  facing: 1,
+  hp: 5,
+  maxHp: 5,
+  grounded: false,
+  crouching: false,
+  climbing: false,
+  jumpsLeft: 1,
+  invuln: 0,
+  attackTimer: 0,
+  attackCooldown: 0,
+  shootTimer: 0,
+  shootCooldown: 0,
+  wallChargeCooldown: 0,
+  powerCharge: 0,
+  activePower: null,
+  powerTimer: 0,
+  checkpointX: 0,
+  checkpointY: 1
+};
 
-  platforms = [];
-  hazards = [];
-  chests = [];
-  enemies = [];
-  projectiles = [];
-  particles = [];
+const gameState = {
+  running: false,
+  paused: false,
+  score: 0,
+  maxDist: 0,
+  stage: 0
+};
+
+function applyStageTheme(stageIdx) {
+  const s = STAGES[Math.min(Math.max(0, stageIdx), STAGES.length - 1)];
+  scene.background.setHex(s.bg);
+  scene.fog.color.setHex(s.fog);
+  ambientLight.color.setHex(s.ambient);
+  hemiLight.color.setHex(s.hemiSky);
+  hemiLight.groundColor.setHex(s.hemiGround);
+  dirLight.color.setHex(s.dir);
+  mountainMat.color.setHex(s.mountain);
+  trunkMat.color.setHex(s.trunk);
+  leafMat.color.setHex(s.leaf);
+  applyHeroStageSuit(hero, stageIdx);
+}
+
+function resetWorld() {
+  while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
+  for (const p of particles) scene.remove(p.mesh);
+  for (const pr of projectiles) scene.remove(pr.mesh);
+
+  platforms.length = 0;
+  hazards.length = 0;
+  climbables.length = 0;
+  chests.length = 0;
+  checkpoints.length = 0;
+  enemies.length = 0;
+  projectiles.length = 0;
+  particles.length = 0;
   boss = null;
-  checkpointObj = null;
+  bossHud.classList.add('hidden');
 
-  const startX = fromCheckpoint && checkpointReached ? 250 : 0;
-  generatedUntilX = startX + 8;
-  addPlatform(startX, 0, 16, 'normal');
+  generatedUntilX = 0;
+  nextBossX = 485;
+  addPlatform(0, -1, 24, 2);
+  generatedUntilX = 12;
 
-  player.x = startX;
-  player.y = 1.5;
+  player.x = 0;
+  player.y = 0.5;
   player.vx = 0;
   player.vy = 0;
   player.facing = 1;
-  player.lives = 3;
-  player.invulnTimer = 1.0;
-  player.slashTimer = 0;
-  player.powerTimer = 0;
+  player.hp = 5;
+  player.grounded = false;
+  player.crouching = false;
+  player.climbing = false;
+  player.invuln = 0;
+  player.attackTimer = 0;
+  player.attackCooldown = 0;
+  player.shootTimer = 0;
+  player.shootCooldown = 0;
+  player.wallChargeCooldown = 0;
+  player.powerCharge = 0;
   player.activePower = null;
-  player.hasShield = false;
-  player.dashTimer = 0;
-  hero.userData.shieldDome.visible = false;
+  player.powerTimer = 0;
+  player.checkpointX = 0;
+  player.checkpointY = 1;
 
-  bossBarWrap.style.display = 'none';
+  gameState.score = 0;
+  gameState.maxDist = 0;
+  gameState.stage = 0;
+  applyStageTheme(0);
+
   generateChunk();
   updateHUD();
 }
 
 function updateHUD() {
-  const dist = Math.max(0, Math.floor(player.x));
-  hudDist.textContent = `${dist} m`;
-  if (dist > bestDist) {
-    bestDist = dist;
-    localStorage.setItem('sbr_best_dist', String(bestDist));
+  hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+  hpText.textContent = `${player.hp}/${player.maxHp}`;
+  scoreText.textContent = String(gameState.score);
+  const s = STAGES[Math.min(gameState.stage, STAGES.length - 1)];
+  distText.textContent = `${Math.floor(gameState.maxDist)}m • ${s.name}`;
+
+  if (player.activePower && player.powerTimer > 0) {
+    powerBadge.classList.remove('hidden');
+    powerNameEl.textContent = `${player.activePower} (${s.suit})`;
+    powerTimerEl.textContent = `${Math.ceil(player.powerTimer)}s`;
+  } else if (player.powerCharge > 0) {
+    powerBadge.classList.remove('hidden');
+    powerNameEl.textContent = `CHARGE ${player.powerCharge}%`;
+    powerTimerEl.textContent = s.suit;
+  } else {
+    powerBadge.classList.add('hidden');
   }
-  hudBest.textContent = `${bestDist} m`;
-  hudLives.textContent = '❤️'.repeat(Math.max(0, player.lives)) || '💀';
-  hudPower.textContent = player.activePower ? player.activePower.replace('_', ' ') : 'NONE';
-  hudZone.textContent = dist >= 500 ? 'BOSS: SYLVAN GOLEM' : 'ZONE 1: EMERALD CANOPY';
 }
 
-// Input Handling (Keyboard + Multi-Pointer Touch)
-const input = { left: false, right: false, jump: false, attack: false, power: false };
-const activePointers = new Map();
-
-function syncTouchButtons() {
-  const counts = { left: false, right: false, jump: false, attack: false, power: false };
-  document.querySelectorAll('.touch-btn').forEach(btn => btn.classList.remove('active'));
-  activePointers.forEach(action => {
-    counts[action] = true;
-    const btn = document.querySelector(`.touch-btn[data-action="${action}"]`);
-    if (btn) btn.classList.add('active');
-  });
-  Object.assign(input, counts);
+function addPowerCharge(amount, px, py) {
+  player.powerCharge = Math.min(100, player.powerCharge + amount);
+  if (player.powerCharge >= 100) {
+    player.powerCharge = 0;
+    const chosen = POWERS[Math.floor(Math.random() * POWERS.length)];
+    player.activePower = chosen;
+    player.powerTimer = 15;
+    sound._tone?.(880, 0.14, 'triangle', 0.18);
+    spawnParticles(px, py, POWER_COLORS[chosen] || 0x38bdf8, 16, 6);
+  }
 }
 
-document.querySelectorAll('.touch-btn').forEach(btn => {
-  const action = btn.dataset.action;
-  btn.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    activePointers.set(e.pointerId, action);
-    syncTouchButtons();
-    if (action === 'jump') triggerJump();
-    if (action === 'attack') triggerAttack();
-    if (action === 'power') triggerPower();
-  });
-  const endPointer = e => {
-    if (activePointers.has(e.pointerId)) {
-      activePointers.delete(e.pointerId);
-      syncTouchButtons();
-    }
-  };
-  btn.addEventListener('pointerup', endPointer);
-  btn.addEventListener('pointercancel', endPointer);
-  btn.addEventListener('pointerleave', endPointer);
-});
+// Input Handling
+const input = { left: false, right: false, up: false, down: false, jump: false, attack: false, shoot: false, power: false };
 
-window.addEventListener('keydown', e => {
+window.addEventListener('keydown', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
-  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-    if (!e.repeat) triggerJump();
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') input.up = true;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') input.down = true;
+  if (e.code === 'Space') {
+    input.jump = true;
+    triggerJump();
   }
-  if (e.code === 'KeyJ') {
-    if (!e.repeat) triggerAttack();
+  if (e.code === 'KeyJ' || e.code === 'KeyK') {
+    input.attack = true;
+    triggerAttack();
   }
-  if (e.code === 'KeyK') {
-    if (!e.repeat) triggerPower();
+  if (e.code === 'KeyL' || e.code === 'KeyF') {
+    input.shoot = true;
+    triggerShoot();
   }
-  if (e.code === 'KeyP' && running) togglePause();
+  if (e.code === 'KeyE' || e.code === 'ShiftLeft') {
+    input.power = true;
+    triggerPower();
+  }
+  if (e.code === 'Escape' && gameState.running) togglePause();
 });
 
-window.addEventListener('keyup', e => {
+window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') input.up = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') input.down = false;
+  if (e.code === 'Space') input.jump = false;
+  if (e.code === 'KeyJ' || e.code === 'KeyK') input.attack = false;
+  if (e.code === 'KeyL' || e.code === 'KeyF') input.shoot = false;
+  if (e.code === 'KeyE' || e.code === 'ShiftLeft') input.power = false;
 });
 
+function bindBtn(selector, action) {
+  const el = document.querySelector(selector);
+  if (!el) return;
+  const onDown = (e) => {
+    e.preventDefault();
+    input[action] = true;
+    if (action === 'jump') triggerJump();
+    if (action === 'attack') triggerAttack();
+    if (action === 'shoot') triggerShoot();
+    if (action === 'power') triggerPower();
+  };
+  const onUp = (e) => {
+    e.preventDefault();
+    input[action] = false;
+  };
+  el.addEventListener('touchstart', onDown, { passive: false });
+  el.addEventListener('touchend', onUp, { passive: false });
+  el.addEventListener('touchcancel', onUp, { passive: false });
+  el.addEventListener('mousedown', onDown);
+  el.addEventListener('mouseup', onUp);
+  el.addEventListener('mouseleave', onUp);
+}
+
+bindBtn('[data-action="left"]', 'left');
+bindBtn('[data-action="right"]', 'right');
+bindBtn('[data-action="up"]', 'up');
+bindBtn('[data-action="down"]', 'down');
+bindBtn('[data-action="jump"]', 'jump');
+bindBtn('[data-action="attack"]', 'attack');
+bindBtn('[data-action="shoot"]', 'shoot');
+bindBtn('[data-action="power"]', 'power');
+
 function triggerJump() {
-  if (!running || paused) return;
-  if (player.grounded) {
-    player.vy = 11.5;
+  if (!gameState.running || gameState.paused) return;
+  if (player.climbing) return;
+  if (player.grounded || player.jumpsLeft > 0) {
+    player.vy = player.activePower === 'DOUBLE_JUMP' ? 12.6 : 11.4;
+    if (!player.grounded) {
+      spawnParticles(player.x, player.y, 0xa855f7, 8, 3);
+    }
     player.grounded = false;
-    player.jumpsLeft = player.activePower === 'DOUBLE_JUMP' ? 1 : 0;
-    sound.playJump();
-    spawnParticles(player.x, player.y, 0x86efac, 6);
-  } else if (player.jumpsLeft > 0) {
-    player.vy = 11.0;
-    player.jumpsLeft = 0;
-    sound.playDoubleJump();
-    spawnParticles(player.x, player.y, 0x4ade80, 12);
+    player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
+    sound.jump();
   }
 }
 
 function triggerAttack() {
-  if (!running || paused || player.slashTimer > 0) return;
-  player.slashTimer = 0.24;
-  sound.playSlash();
+  if (!gameState.running || gameState.paused || player.attackCooldown > 0) return;
+  player.attackTimer = 0.22;
+  player.attackCooldown = 0.34;
+  sound.slash();
 
-  // Hit enemies in slash arc
-  const reachX = player.x + player.facing * 1.6;
-  enemies.forEach(en => {
-    if (Math.abs(en.x - reachX) < 1.5 && Math.abs(en.y - (player.y + 0.8)) < 1.5) {
-      en.hp -= 2;
-      sound.playEnemyHit();
-      spawnParticles(en.x, en.y, 0xfbbf24, 8);
+  // Sword hitbox
+  const hitX = player.x + player.facing * 1.15;
+  const hitY = player.y + 0.9;
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const en = enemies[i];
+    if (Math.abs(en.x - hitX) < 1.5 && Math.abs(en.y + 0.5 - hitY) < 1.5) {
+      damageEnemy(i, player.activePower === 'FIRE' ? 2 : 1);
     }
-  });
+  }
+  if (boss && Math.abs(boss.x - hitX) < 2.2 && Math.abs(boss.y + 1.8 - hitY) < 2.5) {
+    damageBoss(player.activePower === 'FIRE' ? 2 : 1);
+  }
+}
 
-  if (boss && boss.active && !boss.defeated) {
-    if (Math.abs(boss.x - reachX) < 2.4 && Math.abs(boss.y + 1.5 - player.y) < 2.5) {
-      damageBoss(2);
+function triggerShoot() {
+  if (!gameState.running || gameState.paused || player.shootCooldown > 0) return;
+  player.shootCooldown = 0.24;
+  player.shootTimer = 0.16;
+  sound._tone?.(740, 0.06, 'square', 0.12);
+  sound._tone?.(480, 0.09, 'sawtooth', 0.1);
+
+  const mesh = createBulletMesh();
+  const bx = player.x + player.facing * 0.75;
+  const by = player.y + (player.crouching ? 0.65 : 1.05);
+  mesh.position.set(bx, by, 0);
+  scene.add(mesh);
+
+  projectiles.push({
+    type: 'bullet',
+    mesh,
+    x: bx,
+    y: by,
+    vx: player.facing * 24,
+    vy: 0,
+    life: 1.4,
+    damage: player.activePower === 'FIRE' ? 2 : 1
+  });
+  spawnParticles(bx, by, 0x38bdf8, 5, 3);
+}
+
+function triggerPower() {
+  if (!gameState.running || gameState.paused || !player.activePower) return;
+  if (player.activePower === 'FIRE' || player.activePower === 'ICE') {
+    const color = POWER_COLORS[player.activePower];
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 10, 10),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    mesh.position.set(player.x + player.facing * 0.8, player.y + 1, 0);
+    scene.add(mesh);
+    projectiles.push({
+      type: 'wave',
+      power: player.activePower,
+      mesh,
+      x: mesh.position.x,
+      y: mesh.position.y,
+      vx: player.facing * 16,
+      vy: 0,
+      life: 1.5
+    });
+    sound.powerPickup();
+  } else if (player.activePower === 'LIGHTNING') {
+    sound.powerPickup();
+    spawnParticles(player.x, player.y + 1.5, 0xfacc15, 22, 8);
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      if (Math.abs(enemies[i].x - player.x) < 9) {
+        damageEnemy(i, 3);
+      }
+    }
+    if (boss && Math.abs(boss.x - player.x) < 10) {
+      damageBoss(3);
     }
   }
 }
 
-function triggerPower() {
-  if (!running || paused || !player.activePower || player.powerTimer > 0) return;
-  const p = player.activePower;
-  player.powerTimer = 0.45;
-  sound.playPower(p.toLowerCase());
-
-  if (p === 'FIRE' || p === 'ICE') {
-    const color = POWER_COLORS[p];
-    const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 10, 10),
-      new THREE.MeshBasicMaterial({ color })
-    );
-    orb.position.set(player.x + player.facing * 0.8, player.y + 0.9, 0);
-    worldGroup.add(orb);
-    projectiles.push({
-      mesh: orb,
-      x: orb.position.x,
-      y: orb.position.y,
-      vx: player.facing * 15,
-      vy: 0,
-      fromPlayer: true,
-      kind: p,
-      life: 1.8
-    });
-  } else if (p === 'SHIELD') {
-    player.hasShield = true;
-    hero.userData.shieldDome.visible = true;
-    showBanner('SHIELD ACTIVE — BLOCKS 1 HIT');
-  } else if (p === 'LIGHTNING') {
-    player.dashTimer = 0.22;
-    player.invulnTimer = Math.max(player.invulnTimer, 0.35);
-    player.vx = player.facing * 24;
-    spawnParticles(player.x, player.y + 0.8, 0xfacc15, 14);
-    enemies.forEach(en => {
-      if (Math.abs(en.x - player.x) < 4.5) {
-        en.hp -= 2;
-        spawnParticles(en.x, en.y, 0xfacc15, 8);
-      }
-    });
-  } else if (p === 'DOUBLE_JUMP') {
-    triggerJump();
+function damageEnemy(idx, dmg) {
+  const en = enemies[idx];
+  en.hp -= dmg;
+  en.hitFlash = 0.18;
+  sound.hit();
+  spawnParticles(en.x, en.y + 0.6, 0xf43f5e, 10, 4);
+  if (en.hp <= 0) {
+    gameState.score += en.scoreVal || 80;
+    addPowerCharge(25, en.x, en.y + 0.6);
+    worldGroup.remove(en.mesh);
+    enemies.splice(idx, 1);
   }
 }
 
 function damageBoss(dmg) {
-  if (!boss || boss.defeated) return;
-  boss.hp = Math.max(0, boss.hp - dmg);
-  bossHpFill.style.width = `${(boss.hp / boss.maxHp) * 100}%`;
-  sound.playEnemyHit();
-  spawnParticles(boss.x, boss.y + 1.8, 0x4ade80, 12);
-
+  if (!boss) return;
+  boss.hp -= dmg;
+  boss.hitFlash = 0.2;
+  sound.hit();
+  spawnParticles(boss.x, boss.y + 1.8, 0x34d399, 14, 5);
+  bossBar.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
   if (boss.hp <= 0) {
-    boss.defeated = true;
+    gameState.score += 1000;
+    addPowerCharge(50, boss.x, boss.y + 2);
+    spawnParticles(boss.x, boss.y + 2, 0xfbbf24, 40, 9);
     worldGroup.remove(boss.mesh);
-    bossBarWrap.style.display = 'none';
-    sound.playVictory();
-    showBanner('SYLVAN GOLEM DEFEATED! ZONE 1 CLEAR!');
-    setTimeout(() => {
-      running = false;
-      modalTitle.textContent = 'ZONE 1 COMPLETE!';
-      modalSub.textContent = `You defeated the Sylvan Golem at ${Math.floor(player.x)}m! Stage 2 (Crystal Caverns) ready next.`;
-      btnStart.textContent = 'PLAY AGAIN';
-      btnCheckpoint.style.display = checkpointReached ? 'inline-block' : 'none';
-      overlay.classList.remove('hidden');
-    }, 1400);
+    boss = null;
+    bossHud.classList.add('hidden');
+    sound.victory();
   }
 }
 
-function hurtPlayer() {
-  if (player.invulnTimer > 0) return;
-  if (player.hasShield) {
-    player.hasShield = false;
-    hero.userData.shieldDome.visible = false;
-    player.invulnTimer = 1.0;
-    sound.playPower('shield');
-    showBanner('SHIELD ABSORBED HIT!');
+function damagePlayer(amount = 1) {
+  if (player.invuln > 0) return;
+  if (player.activePower === 'SHIELD') {
+    player.activePower = null;
+    player.powerTimer = 0;
+    player.invuln = 1.0;
+    spawnParticles(player.x, player.y + 1, 0x22d3ee, 18, 6);
+    sound.hit();
+    updateHUD();
     return;
   }
-
-  player.lives -= 1;
-  player.invulnTimer = 1.3;
+  player.hp -= amount;
+  player.invuln = 1.2;
   player.vy = 6.5;
-  sound.playHit();
-  spawnParticles(player.x, player.y + 0.8, 0xef4444, 14);
+  sound.hurt();
+  spawnParticles(player.x, player.y + 1, 0xef4444, 14, 5);
   updateHUD();
-
-  if (player.lives <= 0) {
-    running = false;
-    modalTitle.textContent = 'FALLEN IN THE CANOPY';
-    modalSub.textContent = `Distance: ${Math.floor(player.x)}m • Best: ${bestDist}m`;
-    btnStart.textContent = 'RETRY';
-    btnCheckpoint.style.display = checkpointReached ? 'inline-block' : 'none';
-    overlay.classList.remove('hidden');
-  }
-}
-
-function togglePause() {
-  paused = !paused;
-  btnPause.textContent = paused ? 'RESUME' : 'PAUSE';
-  if (paused) {
-    modalTitle.textContent = 'PAUSED';
-    modalSub.textContent = 'Shadow Blade Runner — Emerald Canopy';
-    btnStart.textContent = 'RESUME';
-    btnCheckpoint.style.display = 'none';
-    overlay.classList.remove('hidden');
-  } else {
-    overlay.classList.add('hidden');
+  if (player.hp <= 0) {
+    endGame(false);
   }
 }
 
 // UI Buttons
-btnStart.addEventListener('click', () => {
-  if (paused) {
-    togglePause();
-    return;
-  }
-  overlay.classList.add('hidden');
-  running = true;
-  paused = false;
-  resetWorld(false);
+document.getElementById('btn-start').addEventListener('click', () => {
+  sound.init();
+  titleScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
+  touchControls.classList.remove('hidden');
+  resetWorld();
+  gameState.running = true;
+  gameState.paused = false;
 });
 
-btnCheckpoint.addEventListener('click', () => {
-  overlay.classList.add('hidden');
-  running = true;
-  paused = false;
-  resetWorld(true);
+document.getElementById('btn-pause').addEventListener('click', togglePause);
+document.getElementById('btn-resume').addEventListener('click', togglePause);
+
+document.getElementById('btn-restart').addEventListener('click', () => {
+  pauseScreen.classList.add('hidden');
+  resetWorld();
+  gameState.paused = false;
+  gameState.running = true;
 });
 
-btnGfx.addEventListener('click', () => {
-  lowGfx = !lowGfx;
-  applyGraphicsMode();
+document.getElementById('btn-retry').addEventListener('click', () => {
+  gameoverScreen.classList.add('hidden');
+  resetWorld();
+  gameState.running = true;
+  gameState.paused = false;
 });
 
-btnMute.addEventListener('click', () => {
-  sound.setMuted(!sound.isMuted());
-  btnMute.textContent = sound.isMuted() ? 'SFX: OFF' : 'SFX: ON';
+document.getElementById('btn-home').addEventListener('click', () => {
+  gameoverScreen.classList.add('hidden');
+  hud.classList.add('hidden');
+  touchControls.classList.add('hidden');
+  titleScreen.classList.remove('hidden');
+  gameState.running = false;
 });
 
-btnPause.addEventListener('click', () => {
-  if (running) togglePause();
-});
+function togglePause() {
+  gameState.paused = !gameState.paused;
+  pauseScreen.classList.toggle('hidden', !gameState.paused);
+}
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  applyGraphicsMode();
-});
+function endGame(victory) {
+  gameState.running = false;
+  document.getElementById('gameover-title').textContent = victory ? 'FOREST SAVED!' : 'FALLEN IN BATTLE';
+  document.getElementById('gameover-sub').textContent = victory
+    ? `You defeated the Sylvan Golem & reached ${Math.floor(gameState.maxDist)}m!`
+    : 'Aric will rise again from the shadows.';
+  document.getElementById('final-score').textContent = String(gameState.score);
+  document.getElementById('final-dist').textContent = `${Math.floor(gameState.maxDist)}m`;
+  gameoverScreen.classList.remove('hidden');
+  if (victory) sound.victory();
+}
 
 // Main 60 FPS Loop
-let lastTs = performance.now();
+let lastTime = performance.now();
+
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - lastTs) / 1000);
-  lastTs = now;
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
 
-  if (!running || paused) {
+  if (!gameState.running || gameState.paused) {
     renderer.render(scene, camera);
     return;
   }
 
-  time += dt;
-  generateChunk();
+  const time = now / 1000;
 
-  // Player movement
-  if (player.dashTimer > 0) {
-    player.dashTimer -= dt;
-  } else {
-    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    player.vx = moveDir * 7.8;
-    if (moveDir !== 0) player.facing = moveDir;
+  // Cooldowns & timers
+  if (player.invuln > 0) player.invuln -= dt;
+  if (player.attackTimer > 0) player.attackTimer -= dt;
+  if (player.attackCooldown > 0) player.attackCooldown -= dt;
+  if (player.shootTimer > 0) player.shootTimer -= dt;
+  if (player.shootCooldown > 0) player.shootCooldown -= dt;
+  if (player.wallChargeCooldown > 0) player.wallChargeCooldown -= dt;
+
+  if (input.shoot && player.shootCooldown <= 0) {
+    triggerShoot();
   }
 
-  player.vy -= 26 * dt;
+  if (player.powerTimer > 0) {
+    player.powerTimer -= dt;
+    if (player.powerTimer <= 0) {
+      player.activePower = null;
+    }
+  }
+
+  // Climb check
+  let nearClimbable = null;
+  for (const c of climbables) {
+    if (Math.abs(player.x - c.x) < 0.75 && player.y >= c.y - 0.4 && player.y <= c.y + c.h) {
+      nearClimbable = c;
+      break;
+    }
+  }
+
+  if (nearClimbable && (input.up || input.jump)) {
+    player.climbing = true;
+    player.grounded = false;
+    player.crouching = false;
+  } else if (!nearClimbable) {
+    player.climbing = false;
+  }
+
+  // Crouch check
+  player.crouching = player.grounded && !player.climbing && input.down;
+
+  // Horizontal movement
+  const baseSpeed = player.crouching ? 4.4 : 7.6;
+  if (input.left) {
+    player.vx = -baseSpeed;
+    player.facing = -1;
+  } else if (input.right) {
+    player.vx = baseSpeed;
+    player.facing = 1;
+  } else {
+    player.vx *= 0.75;
+    if (Math.abs(player.vx) < 0.1) player.vx = 0;
+  }
+
+  // Vertical movement & gravity
+  if (player.climbing) {
+    if (input.up || input.jump) {
+      player.vy = 6.2;
+    } else if (input.down) {
+      player.vy = -5.0;
+    } else {
+      player.vy = 0;
+    }
+  } else {
+    player.vy -= 28 * dt;
+  }
+
+  const prevX = player.x;
+  const prevY = player.y;
   player.x += player.vx * dt;
   player.y += player.vy * dt;
-  if (player.x < -4) player.x = -4;
 
-  // Platform collisions & updates
+  // Arena bounds when boss active
+  if (boss) {
+    player.x = Math.max(boss.arenaX - 14, Math.min(boss.arenaX + 14, player.x));
+  } else {
+    player.x = Math.max(-8, player.x);
+  }
+
+  // Platform collisions
   player.grounded = false;
-  platforms.forEach(p => {
-    if (p.type === 'moving') {
-      p.y = p.baseY + Math.sin(time * 2 + p.phase) * 1.15;
-      p.mesh.position.y = p.y;
-    } else if (p.type === 'crumble' && p.crumbleTimer > 0) {
-      p.crumbleTimer -= dt;
-      p.mesh.position.x = p.x + Math.sin(time * 45) * 0.06;
-      if (p.crumbleTimer <= 0) p.fallen = true;
-    }
-    if (p.fallen) {
-      p.y -= 10 * dt;
-      p.mesh.position.y = p.y;
-      return;
-    }
-
-    const halfW = p.w / 2 + 0.25;
-    const topY = p.y + p.h / 2;
-    if (
-      player.vy <= 0 &&
-      player.x >= p.x - halfW &&
-      player.x <= p.x + halfW &&
-      player.y >= topY - 0.55 &&
-      player.y <= topY + 0.35
-    ) {
-      player.y = topY;
-      player.vy = 0;
-      player.grounded = true;
-      player.jumpsLeft = player.activePower === 'DOUBLE_JUMP' ? 1 : 0;
-      if (p.type === 'crumble' && p.crumbleTimer < 0) p.crumbleTimer = 0.55;
-    }
-  });
-
-  // Fall into pit
-  if (player.y < -4.5) {
-    hurtPlayer();
-    if (player.lives > 0) {
-      player.y = 4.5;
-      player.vy = 0;
-    }
-  }
-
-  // Checkpoint check
-  if (!checkpointReached && player.x >= 250) {
-    checkpointReached = true;
-    sound.playCheckpoint();
-    showBanner('250m CHECKPOINT REACHED!');
-  }
-
-  // Chests
-  chests.forEach(c => {
-    if (c.opened) return;
-    c.mesh.userData.gem.rotation.y += dt * 2.5;
-    if (Math.abs(player.x - c.x) < 1.1 && Math.abs(player.y + 0.6 - c.y) < 1.2) {
-      c.opened = true;
-      worldGroup.remove(c.mesh);
-      player.activePower = c.powerType;
-      sound.playChest();
-      spawnParticles(c.x, c.y, POWER_COLORS[c.powerType], 14);
-      showBanner(`POWER ACQUIRED: ${c.powerType.replace('_', ' ')}!`);
-      if (c.powerType === 'SHIELD') {
-        player.hasShield = true;
-        hero.userData.shieldDome.visible = true;
-      }
-      updateHUD();
-    }
-  });
-
-  // Hazards
-  hazards.forEach(h => {
-    if (h.type === 'spike') {
-      if (Math.abs(player.x - h.x) < 0.7 && Math.abs(player.y - h.y) < 0.75) hurtPlayer();
-    } else if (h.type === 'lava') {
-      if (Math.abs(player.x - h.x) < h.w / 2 && player.y < -1.8) hurtPlayer();
-    }
-  });
-
-  // Enemies
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const en = enemies[i];
-    if (en.hp <= 0) {
-      worldGroup.remove(en.mesh);
-      enemies.splice(i, 1);
-      continue;
-    }
-    const speedMul = en.frozenTimer > 0 ? 0.35 : 1;
-    if (en.frozenTimer > 0) en.frozenTimer -= dt;
-
-    if (en.kind === 'crawler') {
-      const distToPlayer = Math.abs(player.x - en.x);
-      const speed = distToPlayer < 5 ? 3.4 : 1.5;
-      en.x += en.dir * speed * speedMul * dt;
-      if (Math.abs(en.x - en.baseX) > 2.0) en.dir *= -1;
-      en.mesh.position.x = en.x;
-      en.mesh.rotation.y = en.dir > 0 ? Math.PI : 0;
-    } else {
-      en.y = en.baseY + Math.sin(time * 3 + en.baseX) * 0.45;
-      en.mesh.position.y = en.y;
-      en.mesh.userData.ring.rotation.x += dt * 2;
-      en.mesh.userData.ring.rotation.y += dt * 1.5;
-      en.shootTimer -= dt * speedMul;
-      if (en.shootTimer <= 0 && Math.abs(player.x - en.x) < 14) {
-        en.shootTimer = 2.4;
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.18, 8, 8),
-          new THREE.MeshBasicMaterial({ color: 0xc084fc })
-        );
-        orb.position.set(en.x, en.y, 0);
-        worldGroup.add(orb);
-        const dir = player.x < en.x ? -1 : 1;
-        projectiles.push({ mesh: orb, x: en.x, y: en.y, vx: dir * 7.5, vy: 0, fromPlayer: false, life: 2.2 });
-      }
-    }
-
-    if (Math.abs(player.x - en.x) < 0.8 && Math.abs(player.y + 0.7 - en.y) < 0.9) {
-      hurtPlayer();
-    }
-  }
-
-  // Boss Logic (500m)
-  if (boss && !boss.defeated) {
-    if (!boss.active && player.x >= 496) {
-      boss.active = true;
-      bossBarWrap.style.display = 'block';
-      showBanner('BOSS: SYLVAN GOLEM AWAKENS!');
-    }
-    if (boss.active) {
-      boss.mesh.userData.core.rotation.y += dt * 2;
-      boss.actionTimer -= dt;
-      if (boss.actionTimer <= 0) {
-        boss.actionTimer = 2.2;
-        if (Math.random() < 0.5) {
-          sound.playBossSlam();
-          spawnParticles(boss.x - 1, boss.y + 0.3, 0x4ade80, 14);
-          const wave = new THREE.Mesh(
-            new THREE.ConeGeometry(0.35, 0.9, 6),
-            new THREE.MeshBasicMaterial({ color: 0x22c55e })
-          );
-          wave.position.set(boss.x - 1.2, 0.5, 0);
-          worldGroup.add(wave);
-          projectiles.push({ mesh: wave, x: wave.position.x, y: 0.5, vx: -8.5, vy: 0, fromPlayer: false, life: 2.5 });
-        } else {
-          const rock = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.34, 0),
-            new THREE.MeshStandardMaterial({ color: 0x64748b })
-          );
-          rock.position.set(boss.x - 1, 2.2, 0);
-          worldGroup.add(rock);
-          projectiles.push({ mesh: rock, x: rock.position.x, y: 2.2, vx: -7.5, vy: 4.5, gravity: true, fromPlayer: false, life: 3 });
+  for (const p of platforms) {
+    if (player.x + 0.35 > p.left && player.x - 0.35 < p.right) {
+      if (player.vy <= 0 && prevY >= p.top - 0.15 && player.y <= p.top) {
+        player.y = p.top;
+        player.vy = 0;
+        player.grounded = true;
+        player.jumpsLeft = player.activePower === 'DOUBLE_JUMP' ? 2 : 1;
+      } else if (player.y + 0.3 < p.top && player.y + 1.5 > p.bottom) {
+        // Horizontal wall impact
+        if (prevX + 0.35 <= p.left + 0.1 && player.x + 0.35 > p.left) {
+          player.x = p.left - 0.35;
+          if (player.wallChargeCooldown <= 0) {
+            player.wallChargeCooldown = 0.8;
+            addPowerCharge(15, player.x, player.y + 0.8);
+            spawnParticles(player.x, player.y + 0.8, 0xfbbf24, 8, 4);
+          }
+        } else if (prevX - 0.35 >= p.right - 0.1 && player.x - 0.35 < p.right) {
+          player.x = p.right + 0.35;
+          if (player.wallChargeCooldown <= 0) {
+            player.wallChargeCooldown = 0.8;
+            addPowerCharge(15, player.x, player.y + 0.8);
+            spawnParticles(player.x, player.y + 0.8, 0xfbbf24, 8, 4);
+          }
         }
       }
-      if (Math.abs(player.x - boss.x) < 1.3 && Math.abs(player.y - boss.y) < 2.2) {
-        hurtPlayer();
+    }
+  }
+
+  // Fall into pit -> respawn at checkpoint
+  if (player.y < -8) {
+    damagePlayer(1);
+    if (player.hp > 0) {
+      player.x = player.checkpointX;
+      player.y = player.checkpointY + 1;
+      player.vy = 0;
+    }
+  }
+
+  // Track max distance, score & multi-stage progression every 250m
+  if (player.x > gameState.maxDist) {
+    gameState.score += Math.floor((player.x - gameState.maxDist) * 10);
+    gameState.maxDist = player.x;
+  }
+  const newStage = Math.floor(Math.max(0, player.x) / 250);
+  if (newStage !== gameState.stage) {
+    gameState.stage = newStage;
+    applyStageTheme(newStage);
+    sound.powerPickup();
+    spawnParticles(player.x, player.y + 1.2, 0xfbbf24, 24, 7);
+  }
+
+  generateChunk();
+
+  // Hazards
+  for (const h of hazards) {
+    if (Math.abs(player.x - h.x) < h.w / 2 + 0.25 && Math.abs(player.y - h.y) < 0.7) {
+      if (player.wallChargeCooldown <= 0) {
+        player.wallChargeCooldown = 0.8;
+        addPowerCharge(15, player.x, player.y + 0.6);
+        spawnParticles(player.x, player.y + 0.6, 0xfbbf24, 8, 4);
+      }
+      damagePlayer(1);
+    }
+  }
+
+  // Power Chests
+  for (const c of chests) {
+    if (!c.opened) {
+      c.mesh.userData.gem.rotation.y += dt * 2.5;
+      if (Math.abs(player.x - c.x) < 1.0 && Math.abs(player.y - c.y) < 1.4) {
+        c.opened = true;
+        c.mesh.userData.gem.visible = false;
+        const chosen = POWERS[Math.floor(Math.random() * POWERS.length)];
+        player.activePower = chosen;
+        player.powerTimer = 15;
+        gameState.score += 150;
+        sound.powerPickup();
+        spawnParticles(c.x, c.y + 1, POWER_COLORS[chosen], 18, 6);
       }
     }
   }
 
-  // Projectiles
+  // Checkpoints
+  for (const cp of checkpoints) {
+    if (!cp.reached && player.x >= cp.x) {
+      cp.reached = true;
+      cp.mesh.userData.flagMat.color.setHex(0x22c55e);
+      cp.mesh.userData.flagMat.emissive.setHex(0x15803d);
+      player.checkpointX = cp.x;
+      player.checkpointY = cp.y;
+      player.hp = Math.min(player.maxHp, player.hp + 1);
+      sound.checkpoint();
+      spawnParticles(cp.x, cp.y + 2, 0x22c55e, 15, 5);
+    }
+  }
+
+  // Enemies update
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const en = enemies[i];
+    if (en.kind === 'wisp') {
+      en.x += en.vx * dt;
+      en.y = en.baseY + Math.sin(time * 3 + en.baseX) * 0.5;
+      if (Math.abs(en.x - en.baseX) > en.range) en.vx *= -1;
+      en.mesh.rotation.y += dt * 2;
+    } else {
+      en.x += en.vx * dt;
+      if (Math.abs(en.x - en.baseX) > en.range) en.vx *= -1;
+      en.mesh.rotation.y = en.vx < 0 ? 0 : Math.PI;
+    }
+    en.mesh.position.set(en.x, en.y, 0);
+
+    if (en.hitFlash > 0) {
+      en.hitFlash -= dt;
+      en.mesh.visible = Math.floor(time * 30) % 2 === 0;
+    } else {
+      en.mesh.visible = true;
+    }
+
+    const playerHitH = player.crouching ? 0.65 : 1.05;
+    if (Math.abs(player.x - en.x) < 0.78 && Math.abs(player.y + playerHitH * 0.5 - (en.y + 0.5)) < 0.85) {
+      damagePlayer(1);
+    }
+  }
+
+  // Boss AI
+  if (boss) {
+    boss.mesh.userData.core.rotation.y += dt * 2.5;
+    boss.attackTimer -= dt;
+    if (boss.attackTimer <= 0) {
+      boss.attackTimer = 2.1;
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+      );
+      orb.position.set(boss.x - 1, boss.y + 1.8, 0);
+      scene.add(orb);
+      const dir = player.x < boss.x ? -1 : 1;
+      projectiles.push({
+        type: 'boss',
+        mesh: orb,
+        x: orb.position.x,
+        y: orb.position.y,
+        vx: dir * 9.5,
+        vy: 0,
+        life: 3.0
+      });
+    }
+
+    if (boss.hitFlash > 0) {
+      boss.hitFlash -= dt;
+      boss.mesh.visible = Math.floor(time * 30) % 2 === 0;
+    } else {
+      boss.mesh.visible = true;
+    }
+
+    if (Math.abs(player.x - boss.x) < 1.4 && Math.abs(player.y - boss.y) < 2.8) {
+      damagePlayer(1);
+    }
+  }
+
+  // Projectiles update
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const pr = projectiles[i];
     pr.life -= dt;
-    if (pr.gravity) pr.vy -= 14 * dt;
     pr.x += pr.vx * dt;
     pr.y += pr.vy * dt;
     pr.mesh.position.set(pr.x, pr.y, 0);
 
-    let hit = false;
-    if (pr.fromPlayer) {
-      enemies.forEach(en => {
-        if (Math.abs(pr.x - en.x) < 0.9 && Math.abs(pr.y - en.y) < 0.9) {
-          en.hp -= 2;
-          if (pr.kind === 'ICE') en.frozenTimer = 2.5;
-          spawnParticles(en.x, en.y, POWER_COLORS[pr.kind] || 0xffffff, 8);
-          hit = true;
-        }
-      });
-      if (boss && boss.active && !boss.defeated && Math.abs(pr.x - boss.x) < 1.5 && Math.abs(pr.y - (boss.y + 1.5)) < 2) {
-        damageBoss(2);
-        hit = true;
+    let remove = pr.life <= 0;
+    if (pr.type === 'boss') {
+      if (Math.abs(pr.x - player.x) < 0.65 && Math.abs(pr.y - (player.y + 1)) < 0.9) {
+        damagePlayer(1);
+        remove = true;
       }
-    } else {
-      if (Math.abs(pr.x - player.x) < 0.7 && Math.abs(pr.y - (player.y + 0.8)) < 0.9) {
-        hurtPlayer();
-        hit = true;
+    } else if (pr.type === 'wave' || pr.type === 'bullet') {
+      const dmg = pr.damage || 2;
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        if (Math.abs(pr.x - enemies[j].x) < 0.9 && Math.abs(pr.y - (enemies[j].y + 0.5)) < 1.1) {
+          damageEnemy(j, dmg);
+          remove = true;
+          break;
+        }
+      }
+      if (!remove && boss && Math.abs(pr.x - boss.x) < 1.6 && Math.abs(pr.y - (boss.y + 1.8)) < 2.2) {
+        damageBoss(dmg);
+        remove = true;
       }
     }
 
-    if (hit || pr.life <= 0) {
-      worldGroup.remove(pr.mesh);
+    if (remove) {
+      scene.remove(pr.mesh);
       projectiles.splice(i, 1);
     }
   }
@@ -864,41 +1140,41 @@ function loop(now) {
     pt.vy -= 12 * dt;
     pt.mesh.position.x += pt.vx * dt;
     pt.mesh.position.y += pt.vy * dt;
-    pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.8));
+    pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 2));
     if (pt.life <= 0) {
-      worldGroup.remove(pt.mesh);
+      scene.remove(pt.mesh);
       particles.splice(i, 1);
     }
   }
 
-  // Timers & Hero Visuals
-  if (player.invulnTimer > 0) player.invulnTimer -= dt;
-  if (player.slashTimer > 0) player.slashTimer -= dt;
-  if (player.powerTimer > 0) player.powerTimer -= dt;
-
+  // Hero Visuals & Animation
   hero.position.set(player.x, player.y, 0);
-  hero.rotation.y = player.facing > 0 ? 0 : Math.PI;
-  hero.visible = player.invulnTimer > 0 ? Math.floor(time * 20) % 2 === 0 : true;
+  hero.rotation.y = player.facing === 1 ? 0 : Math.PI;
+  hero.visible = player.invuln > 0 ? Math.floor(time * 24) % 2 === 0 : true;
+  hero.userData.shieldDome.visible = player.activePower === 'SHIELD';
 
-  let animState = 'idle';
-  if (player.slashTimer > 0) animState = 'slash';
-  else if (player.powerTimer > 0) animState = 'power';
-  else if (!player.grounded) animState = player.jumpsLeft === 0 ? 'doubleJump' : 'jump';
-  else if (Math.abs(player.vx) > 0.5) animState = 'run';
-  animateHero(hero, animState, time, player.vx);
+  let anim = 'idle';
+  if (player.attackTimer > 0) anim = 'attack';
+  else if (player.shootTimer > 0) anim = 'shoot';
+  else if (player.climbing) anim = 'climb';
+  else if (player.crouching) anim = 'crouch';
+  else if (!player.grounded) anim = 'jump';
+  else if (Math.abs(player.vx) > 0.3) anim = 'run';
+  animateHero(hero, anim, time, player.vx);
 
-  // Camera & Light follow
-  camera.position.x += (player.x + 3.5 - camera.position.x) * Math.min(1, dt * 6);
-  camera.position.y += (Math.max(2.6, player.y + 2.4) - camera.position.y) * Math.min(1, dt * 4);
+  // Camera follow
+  const targetCamX = boss ? boss.arenaX : player.x + 3.2;
+  const targetCamY = Math.max(3.6, player.y + 2.8);
+  camera.position.x += (targetCamX - camera.position.x) * 0.1;
+  camera.position.y += (targetCamY - camera.position.y) * 0.08;
   camera.lookAt(camera.position.x, camera.position.y - 0.8, 0);
 
-  dirLight.position.set(player.x + 8, 16, 10);
+  // Move directional light with player
+  dirLight.position.set(player.x + 8, 18, 12);
   dirLight.target.position.set(player.x, 0, 0);
 
   updateHUD();
   renderer.render(scene, camera);
 }
 
-applyGraphicsMode();
-hudBest.textContent = `${bestDist} m`;
 requestAnimationFrame(loop);
