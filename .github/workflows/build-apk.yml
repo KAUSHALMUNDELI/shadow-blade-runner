@@ -44,64 +44,81 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure Android App Name and Permissions
+      - name: Configure Android App Name, Package and Version
         run: |
-          # Set app name in strings.xml
           cat > android/app/src/main/res/values/strings.xml << 'EOF'
           <?xml version='1.0' encoding='utf-8'?>
           <resources>
               <string name="app_name">Shadow Blade Runner</string>
               <string name="title_activity_main">Shadow Blade Runner</string>
-              <string name="package_name">com.shadowbladerunner.app</string>
-              <string name="custom_url_scheme">com.shadowbladerunner.app</string>
+              <string name="package_name">com.mundeli.shadowbladerunner</string>
+              <string name="custom_url_scheme">com.mundeli.shadowbladerunner</string>
           </resources>
           EOF
 
-          # Fix AndroidManifest.xml if needed (ensure portrait orientation or fullscreen if desired, or keep default)
-          # Make sure gradlew is executable
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "1.0.${{ github.run_number }}"/' android/app/build.gradle
           chmod +x android/gradlew
 
-      - name: Build Debug APK
+      - name: Build Release APK
         run: |
           cd android
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Locate APK
-        id: find_apk
+      - name: Zipalign and Sign APK
         run: |
-          APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          echo "Found APK at: $APK_PATH"
-          if [ -n "$APK_PATH" ]; then
-            echo "apk_path=$APK_PATH" >> $GITHUB_OUTPUT
-          else
-            echo "No APK found!"
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "Found unsigned APK: $UNSIGNED_APK"
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "No release APK found!"
             exit 1
           fi
 
-      - name: Rename APK for Release
-        run: |
-          cp "${{ steps.find_apk.outputs.apk_path }}" ShadowBladeRunner-v${{ github.run_number }}.apk
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS"
+
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias shadowblade \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass android \
+            -keypass android \
+            -dname "CN=Shadow Blade Runner, OU=Mobile, O=Mundeli, L=Pune, ST=MH, C=IN"
+
+          "$BUILD_TOOLS/zipalign" -p -f -v 4 "$UNSIGNED_APK" aligned.apk
+
+          FINAL_APK="ShadowBladeRunner-v${{ github.run_number }}.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias shadowblade \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$FINAL_APK" \
+            aligned.apk
+
+          "$BUILD_TOOLS/zipalign" -c -v 4 "$FINAL_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$FINAL_APK"
+          ls -lh "$FINAL_APK"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowBladeRunner-APK-v${{ github.run_number }}
+          name: ShadowBladeRunner-v${{ github.run_number }}.apk
           path: ShadowBladeRunner-v${{ github.run_number }}.apk
 
-      - name: Create GitHub Release with APK
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Shadow Blade Runner v1.0.${{ github.run_number }}
           body: |
-            Automated Android APK build for Shadow Blade Runner.
-
-            ### Installation Instructions:
-            1. Download the `ShadowBladeRunner-v${{ github.run_number }}.apk` file below.
-            2. Open it on your Android device (enable "Install from Unknown Sources" if prompted).
-            3. Enjoy playing!
+            Automated Android APK build for Shadow Blade Runner (Run #${{ github.run_number }}).
+            - Signed & zipaligned release APK (`ShadowBladeRunner-v${{ github.run_number }}.apk`)
+            - Version: 1.0.${{ github.run_number }} (versionCode ${{ github.run_number }})
+            - Package: `com.mundeli.shadowbladerunner`
           files: ShadowBladeRunner-v${{ github.run_number }}.apk
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
