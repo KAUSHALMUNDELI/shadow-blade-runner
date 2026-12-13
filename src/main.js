@@ -5,9 +5,14 @@ import {
   createHeroAric,
   animateHero,
   applyHeroStageSuit,
+  createBrickTexture,
+  createMarioPipe,
+  createMysteryBlock,
+  createCoinMesh,
   createThornCrawler,
   createCanopyWisp,
   createBeastEnemy,
+  createPipeGuard,
   createBulletMesh,
   createAnimalBoss,
   createPowerPickup,
@@ -38,8 +43,8 @@ const STAGES = [
     name: 'Emerald Valley',
     suit: 'Spider-Agile',
     bossName: 'MAHA SHER - JUNGLE KING',
-    bg: 0x38bdf8,
-    fog: 0x7dd3fc,
+    bg: 0x5c94fc,
+    fog: 0x93c5fd,
     ambient: 0xe0f2fe,
     hemiSky: 0xf0f9ff,
     hemiGround: 0x15803d,
@@ -152,7 +157,7 @@ renderer.toneMappingExposure = 1.18;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(STAGES[0].bg);
-scene.fog = new THREE.FogExp2(STAGES[0].fog, 0.011);
+scene.fog = new THREE.FogExp2(STAGES[0].fog, 0.0075);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 180);
 camera.position.set(0, 4.4, 15.2);
@@ -164,10 +169,10 @@ window.addEventListener('resize', () => {
 });
 
 // Lights
-const ambientLight = new THREE.AmbientLight(STAGES[0].ambient, 0.9);
+const ambientLight = new THREE.AmbientLight(STAGES[0].ambient, 0.95);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(STAGES[0].hemiSky, STAGES[0].hemiGround, 1.25);
+const hemiLight = new THREE.HemisphereLight(STAGES[0].hemiSky, STAGES[0].hemiGround, 1.3);
 scene.add(hemiLight);
 
 const dirLight = new THREE.DirectionalLight(STAGES[0].dir, 1.9);
@@ -189,17 +194,17 @@ const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.75);
 rimLight.position.set(-10, 6, -8);
 scene.add(rimLight);
 
-// Parallax Background Layers (Layered Mountains, Waterfalls, Clouds, Trees)
+// Parallax Background Layers (Bright Blue Sky, Fluffy Clouds, Green Hills & Bushes, Waterfalls)
 const parallaxGroup = new THREE.Group();
 scene.add(parallaxGroup);
 
 const mountainFarMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainFar, roughness: 0.9 });
 const mountainMidMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainMid, roughness: 0.85 });
-const mountainNearMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainNear, roughness: 0.8 });
+const mountainNearMat = new THREE.MeshStandardMaterial({ color: STAGES[0].mountainNear, roughness: 0.75 });
 const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0xe0f2fe, emissiveIntensity: 0.2 });
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0.28 });
 const trunkMat = new THREE.MeshStandardMaterial({ color: STAGES[0].trunk, roughness: 0.8 });
-const leafMat = new THREE.MeshStandardMaterial({ color: STAGES[0].leaf, roughness: 0.65 });
+const leafMat = new THREE.MeshStandardMaterial({ color: STAGES[0].leaf, roughness: 0.6 });
 const waterfallMat = new THREE.MeshStandardMaterial({
   color: STAGES[0].water,
   emissive: 0x0284c7,
@@ -224,7 +229,7 @@ function buildParallax() {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(4.6, h * 0.34, 6), snowCapMat);
     cap.position.y = h - h * 0.17 - 2;
     grp.add(peak, cap);
-    grp.position.set(x, 0, -46 - (Math.abs(x) % 5));
+    grp.position.set(x, 0, -48 - (Math.abs(x) % 5));
     parallaxGroup.add(grp);
     parallaxItems.push({ mesh: grp, span });
   }
@@ -237,7 +242,6 @@ function buildParallax() {
     m.position.y = h / 2 - 2;
     grp.add(m);
 
-    // Every 2nd mid-mountain has an animated waterfall
     if (Math.abs(Math.round(x / 18)) % 2 === 1) {
       const wfGroup = new THREE.Group();
       const stream = new THREE.Mesh(new THREE.BoxGeometry(2.1, h * 0.78, 0.5), waterfallMat);
@@ -257,18 +261,30 @@ function buildParallax() {
       waterfalls.push({ streaks, splash, maxH: h * 0.75 });
     }
 
-    grp.position.set(x, 0, -29 - (Math.abs(x) % 4));
+    grp.position.set(x, 0, -31 - (Math.abs(x) % 4));
     parallaxGroup.add(grp);
     parallaxItems.push({ mesh: grp, span });
   }
 
-  // Near vibrant green hills & Mario-style rounded trees
+  // Near Mario-style green hills, bushes & rounded trees
   for (let x = -20; x < span - 20; x += 10) {
-    const hill = new THREE.Mesh(new THREE.SphereGeometry(5.5, 12, 8), mountainNearMat);
-    hill.scale.set(1.4, 0.75, 0.7);
-    hill.position.set(x, -1.5, -16);
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(5.8, 14, 10), mountainNearMat);
+    hill.scale.set(1.55, 0.82, 0.7);
+    hill.position.set(x, -1.3, -16);
     parallaxGroup.add(hill);
     parallaxItems.push({ mesh: hill, span });
+
+    // Multi-puff Mario green bush
+    const bush = new THREE.Group();
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), leafMat);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), leafMat);
+    b2.position.set(0.95, -0.2, 0);
+    const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), leafMat);
+    b3.position.set(-0.95, -0.2, 0);
+    bush.add(b1, b2, b3);
+    bush.position.set(x + 1.5, 0.25, -7.5 - (Math.abs(x) % 3));
+    parallaxGroup.add(bush);
+    parallaxItems.push({ mesh: bush, span });
 
     const h = 4.6 + (Math.abs(x * 3) % 3);
     const tree = new THREE.Group();
@@ -277,21 +293,23 @@ function buildParallax() {
     const crown = new THREE.Mesh(new THREE.SphereGeometry(1.75, 10, 10), leafMat);
     crown.position.y = h - 0.3;
     tree.add(trunk, crown);
-    tree.position.set(x + 3.5, 0, -10 - (Math.abs(x) % 3));
+    tree.position.set(x + 4.8, 0, -11 - (Math.abs(x) % 3));
     parallaxGroup.add(tree);
     parallaxItems.push({ mesh: tree, span });
   }
 
-  // Fluffy Mario-style clouds
-  for (let x = -20; x < span - 20; x += 16) {
+  // Fluffy Mario-style white clouds
+  for (let x = -20; x < span - 20; x += 14) {
     const cloud = new THREE.Group();
-    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 10, 8), cloudMat);
-    const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 8), cloudMat);
-    c2.position.set(1.2, -0.2, 0);
-    const c3 = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), cloudMat);
-    c3.position.set(-1.15, -0.25, 0);
-    cloud.add(c1, c2, c3);
-    cloud.position.set(x, 9.5 + (Math.abs(x) % 4), -20 - (Math.abs(x) % 6));
+    const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), cloudMat);
+    const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), cloudMat);
+    c2.position.set(1.25, -0.2, 0);
+    const c3 = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 8), cloudMat);
+    c3.position.set(-1.2, -0.22, 0);
+    const c4 = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), cloudMat);
+    c4.position.set(0.2, 0.55, 0);
+    cloud.add(c1, c2, c3, c4);
+    cloud.position.set(x, 8.8 + (Math.abs(x) % 4), -19 - (Math.abs(x) % 6));
     parallaxGroup.add(cloud);
     parallaxItems.push({ mesh: cloud, span });
   }
@@ -310,14 +328,16 @@ const hazards = [];
 const climbables = [];
 const chests = [];
 const powerPickups = [];
+const mysteryBlocks = [];
+const floatingCoins = [];
 const checkpoints = [];
 const enemies = [];
 const projectiles = [];
 const particles = [];
 
-const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
+const brickTex = createBrickTexture();
+const brickMat = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.65 });
 const grassMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 });
-const pillarMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6, metalness: 0.15 });
 const goldMat = new THREE.MeshStandardMaterial({
   color: 0xfbbf24,
   emissive: 0x92400e,
@@ -330,13 +350,19 @@ const ladderRungMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughnes
 
 function addPlatform(x, y, w, h, isGold = false, isWall = false) {
   const grp = new THREE.Group();
-  const mat = isGold ? goldMat : (isWall ? pillarMat : brickMat);
+  let mat = isGold ? goldMat : brickMat;
+  if (!isGold) {
+    const tex = brickTex.clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(Math.max(1, Math.round(w / 1.8)), Math.max(1, Math.round(h / 1.2)));
+    mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 });
+  }
   const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3.2), mat);
   base.receiveShadow = true;
   base.castShadow = true;
   grp.add(base);
 
-  if (!isGold && !isWall) {
+  if (!isGold && !isWall && h >= 1.5) {
     const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.28, 3.35), grassMat);
     top.position.y = h / 2 - 0.06;
     top.receiveShadow = true;
@@ -356,6 +382,64 @@ function addPlatform(x, y, w, h, isGold = false, isWall = false) {
     bottom: y - h / 2,
     isWall,
     mesh: grp
+  });
+}
+
+function addPipe(x, h = 2.4) {
+  const mesh = createMarioPipe(h, 0.65);
+  mesh.position.set(x, h / 2, 0);
+  worldGroup.add(mesh);
+  platforms.push({
+    x,
+    y: h / 2,
+    w: 1.55,
+    h,
+    left: x - 0.775,
+    right: x + 0.775,
+    top: h,
+    bottom: 0,
+    isWall: true,
+    isPipe: true,
+    mesh
+  });
+}
+
+function addBrickStaircase(startX, baseY, steps = 3, stepDir = 1) {
+  const stepW = 1.25;
+  const stepH = 0.85;
+  for (let i = 0; i < steps; i++) {
+    const sx = startX + stepDir * i * stepW;
+    const sh = (i + 1) * stepH;
+    addPlatform(sx, baseY + sh / 2, stepW, sh, false, false);
+  }
+}
+
+function addMysteryBlock(x, y, reward = 'AUTO') {
+  const mesh = createMysteryBlock();
+  mesh.position.set(x, y, 0);
+  worldGroup.add(mesh);
+  const mb = {
+    x,
+    y,
+    baseY: y,
+    used: false,
+    bounceTimer: 0,
+    reward,
+    mesh
+  };
+  mysteryBlocks.push(mb);
+  platforms.push({
+    x,
+    y,
+    w: 1.05,
+    h: 1.05,
+    left: x - 0.525,
+    right: x + 0.525,
+    top: y + 0.525,
+    bottom: y - 0.525,
+    isWall: false,
+    mysteryRef: mb,
+    mesh
   });
 }
 
@@ -431,6 +515,8 @@ function spawnEnemy(x, y, kind = 'monkey', stage = 0) {
   let mesh;
   if (kind === 'wisp') {
     mesh = createCanopyWisp();
+  } else if (kind === 'pipe_guard') {
+    mesh = createPipeGuard();
   } else if (kind === 'sher' || kind === 'snake' || kind === 'monkey' || kind === 'kutta') {
     mesh = createBeastEnemy(kind);
   } else {
@@ -440,27 +526,36 @@ function spawnEnemy(x, y, kind = 'monkey', stage = 0) {
   worldGroup.add(mesh);
 
   const extraHp = stage >= 2 ? 1 : 0;
-  const speedScale = 1.0 + Math.min(0.6, stage * 0.15);
+  const speedScale = 1.0 + Math.min(0.65, stage * 0.16);
 
   let hp = 2 + extraHp;
-  let speed = 3.0 * speedScale;
+  let speed = 3.6 * speedScale;
   let scoreVal = 90;
+  let range = 4.8;
   if (kind === 'wisp') {
     hp = 1 + extraHp;
-    speed = 2.4 * speedScale;
+    speed = 2.8 * speedScale;
     scoreVal = 70;
   } else if (kind === 'sher') {
     hp = 3 + extraHp;
-    speed = 4.2 * speedScale;
-    scoreVal = 160;
+    speed = 5.2 * speedScale;
+    scoreVal = 180;
+    range = 5.5;
   } else if (kind === 'snake') {
     hp = 2 + extraHp;
-    speed = 3.5 * speedScale;
-    scoreVal = 140;
+    speed = 4.5 * speedScale;
+    scoreVal = 150;
+    range = 5.0;
   } else if (kind === 'monkey') {
     hp = 2 + extraHp;
-    speed = 4.5 * speedScale;
-    scoreVal = 130;
+    speed = 5.4 * speedScale;
+    scoreVal = 140;
+    range = 5.2;
+  } else if (kind === 'pipe_guard') {
+    hp = 2 + extraHp;
+    speed = 4.0 * speedScale;
+    scoreVal = 160;
+    range = 3.0;
   }
 
   enemies.push({
@@ -471,12 +566,14 @@ function spawnEnemy(x, y, kind = 'monkey', stage = 0) {
     baseX: x,
     baseY: y,
     vx: -speed,
+    vy: 0,
     speed,
     hp,
-    range: 4.5,
+    range,
     scoreVal,
     hitFlash: 0,
-    shootTimer: 1.8 + Math.random() * 2.0
+    hopTimer: 1.0 + Math.random() * 1.4,
+    shootTimer: 1.2 + Math.random() * 1.3
   });
 }
 
@@ -523,13 +620,13 @@ function spawnParticles(x, y, color, count = 10, speed = 4) {
   }
 }
 
-// Procedural Level Generator (Longer stages, ladders, upper routes, hidden power spots, walls)
+// Procedural Level Generator (Mario Pipes, Brick Platforms/Stairs, '?' Mystery Blocks, Challenging Enemies)
 let generatedUntilX = 0;
 let powerSpawnIdx = 0;
 
 function generateChunk() {
   while (generatedUntilX < player.x + 56) {
-    const segLen = 12 + Math.floor(Math.random() * 6);
+    const segLen = 15 + Math.floor(Math.random() * 6);
     const stage = Math.floor(generatedUntilX / STAGE_LEN);
     const isBossArena = Math.abs(generatedUntilX - nextBossX) < 28;
 
@@ -541,42 +638,65 @@ function generateChunk() {
       continue;
     }
 
-    const gap = generatedUntilX > 22 ? (Math.random() < (stage >= 1 ? 0.52 : 0.38) ? 2.5 : 0) : 0;
+    const gap = generatedUntilX > 22 ? (Math.random() < (stage >= 1 ? 0.52 : 0.38) ? 2.4 : 0) : 0;
     const startX = generatedUntilX + gap;
     addPlatform(startX + segLen / 2, -1, segLen, 2);
 
-    // Wall / pillar obstacle (blocks bullets and enemies)
-    let hasWall = false;
-    let wallX = startX + segLen * 0.32;
-    let wallH = 2.2 + Math.random() * 1.3;
-    if (generatedUntilX > 18 && Math.random() < (stage >= 1 ? 0.52 : 0.36)) {
-      hasWall = true;
-      addPlatform(wallX, wallH / 2, 1.4, wallH, false, true);
+    // Green Mario Pipe obstacle (replaces plain grey pillars)
+    let hasPipe = false;
+    const pipeX = startX + segLen * 0.32;
+    const pipeH = 2.1 + Math.random() * 1.1;
+    if (generatedUntilX > 15 && Math.random() < (stage >= 1 ? 0.68 : 0.55)) {
+      hasPipe = true;
+      addPipe(pipeX, pipeH);
+
+      // Brick staircase before tall pipes so hero must climb/step up
+      if (pipeH > 2.45 && Math.random() < 0.72) {
+        addBrickStaircase(pipeX - 4.2, 0, 3, 1);
+      }
+
+      // Pipe-guard enemy patrolling right beside the pipe
+      if (Math.random() < 0.65) {
+        spawnEnemy(pipeX + 2.2, 0, 'pipe_guard', stage);
+      }
     }
 
-    // Mid-level elevated platform + Ladder (sidi)
-    if (Math.random() < 0.78) {
-      const pY = 2.4 + Math.random() * 1.2;
-      const pW = 4.6 + Math.random() * 2.6;
-      const pX = startX + segLen * 0.58;
+    // Yellow '?' Mystery Blocks (coins or power-ups when hit from below)
+    if (generatedUntilX > 12 && Math.random() < 0.75) {
+      const mbX = startX + segLen * 0.48;
+      addMysteryBlock(mbX, 3.1, Math.random() < 0.4 ? 'POWER' : 'COIN');
+      if (Math.random() < 0.45) {
+        addMysteryBlock(mbX + 1.15, 3.1, 'COIN');
+      }
+    }
+
+    // Mid-level brown Brick platform + Ladder + Brick Staircase
+    if (Math.random() < 0.82) {
+      const pY = 2.25 + Math.random() * 0.65;
+      const pW = 4.8 + Math.random() * 2.6;
+      const pX = startX + segLen * 0.64;
       addPlatform(pX, pY, pW, 0.6);
 
-      // Climbable ladder to reach elevated platform
+      // Climbable ladder to reach elevated brick platform
       const ladderX = pX - pW / 2 - 0.55;
-      addClimbable(ladderX, 0, pY + 1.1);
+      addClimbable(ladderX, 0, pY + 1.0);
 
-      // Upper-route high platform + second ladder + Power-up or Chest
-      if (Math.random() < 0.58) {
-        const highY = pY + 2.7;
+      // Spawn Monkey or Snake on the elevated brick platform too
+      if (Math.random() < 0.62) {
+        const platKind = Math.random() < 0.55 ? 'monkey' : 'snake';
+        spawnEnemy(pX, pY + 0.3, platKind, stage);
+      }
+
+      // Upper-route high brick platform + second ladder + Mystery/Chest
+      if (Math.random() < 0.55) {
+        const highY = pY + 2.4;
         const highW = 4.0 + Math.random() * 2.0;
-        const highX = pX + 1.2;
+        const highX = pX + 1.1;
         addPlatform(highX, highY, highW, 0.6);
-        addClimbable(pX + pW / 2 - 0.4, pY + 0.3, 3.2);
+        addClimbable(pX + pW / 2 - 0.4, pY + 0.3, 2.8);
 
-        if (Math.random() < 0.65) {
-          const pKind = POWERS[powerSpawnIdx % POWERS.length];
-          powerSpawnIdx++;
-          spawnPowerPickup(highX, highY + 0.35, pKind);
+        if (Math.random() < 0.6) {
+          addMysteryBlock(highX, highY + 2.7, 'POWER');
         } else {
           spawnChest(highX, highY + 0.3);
         }
@@ -584,29 +704,28 @@ function generateChunk() {
         spawnChest(pX, pY + 0.3);
       }
 
-      // Hidden/secret power spot behind wall or under/beside high platform
-      if (hasWall && Math.random() < 0.45) {
+      if (hasPipe && Math.random() < 0.4) {
         const pKind = POWERS[powerSpawnIdx % POWERS.length];
         powerSpawnIdx++;
-        spawnPowerPickup(wallX + 1.4, 0.1, pKind);
+        spawnPowerPickup(pipeX + 1.5, 0.1, pKind);
       }
     }
 
     // Hazards
-    if (generatedUntilX > 16 && Math.random() < (stage >= 1 ? 0.62 : 0.42)) {
-      addSpike(startX + segLen * 0.72, 0, stage >= 2 ? 4 : 3);
+    if (generatedUntilX > 16 && Math.random() < (stage >= 1 ? 0.55 : 0.38)) {
+      addSpike(startX + segLen * 0.78, 0, stage >= 2 ? 4 : 3);
     }
 
-    // Enemies: 3D Monkey, Sher, Snake, and Wisp
+    // Ground Enemies between pipes & platforms: Monkey, Sher, Snake, Pipe Guard
     if (generatedUntilX > 14) {
-      const pool = ['monkey', 'sher', 'snake', 'wisp', 'crawler'];
+      const pool = ['monkey', 'sher', 'snake', 'pipe_guard', 'wisp'];
       const kind = pool[Math.floor(Math.random() * pool.length)];
-      const ex = startX + segLen * 0.65;
+      const ex = startX + segLen * 0.68;
       spawnEnemy(ex, kind === 'wisp' ? 2.6 : 0, kind, stage);
 
-      if (stage >= 1 && Math.random() < 0.45) {
+      if (Math.random() < (stage >= 1 ? 0.55 : 0.35)) {
         const kind2 = ['monkey', 'sher', 'snake'][Math.floor(Math.random() * 3)];
-        spawnEnemy(startX + segLen * 0.85, 0, kind2, stage);
+        spawnEnemy(startX + segLen * 0.88, 0, kind2, stage);
       }
     }
 
@@ -672,12 +791,15 @@ function resetWorld() {
   while (worldGroup.children.length > 0) worldGroup.remove(worldGroup.children[0]);
   for (const p of particles) scene.remove(p.mesh);
   for (const pr of projectiles) scene.remove(pr.mesh);
+  for (const fc of floatingCoins) scene.remove(fc.mesh);
 
   platforms.length = 0;
   hazards.length = 0;
   climbables.length = 0;
   chests.length = 0;
   powerPickups.length = 0;
+  mysteryBlocks.length = 0;
+  floatingCoins.length = 0;
   checkpoints.length = 0;
   enemies.length = 0;
   projectiles.length = 0;
@@ -689,6 +811,9 @@ function resetWorld() {
   powerSpawnIdx = 0;
   nextBossX = STAGE_LEN - 20;
   addPlatform(0, -1, 24, 2);
+  addMysteryBlock(5.5, 3.0, 'COIN');
+  addMysteryBlock(6.65, 3.0, 'POWER');
+  addPipe(10.5, 2.2);
   generatedUntilX = 12;
 
   player.x = 0;
@@ -740,7 +865,6 @@ function updateHUD() {
     }
   }
 }
-
 // Input Handling
 const input = { left: false, right: false, up: false, down: false, jump: false, attack: false, shoot: false, power: false };
 
@@ -842,13 +966,14 @@ function triggerJump() {
   if (!gameState.running || gameState.paused) return;
   if (player.climbing) {
     player.climbing = false;
-    player.vy = 11.5;
+    player.vy = 9.5;
     sound.playJump();
     return;
   }
   if (player.grounded || player.jumpsLeft > 0) {
-    player.vy = 13.4;
-    if (!player.grounded) {
+    const isFirstJump = player.grounded;
+    player.vy = isFirstJump ? 10.8 : 9.0;
+    if (!isFirstJump) {
       spawnParticles(player.x, player.y, 0x38bdf8, 8, 3);
       sound.playDoubleJump();
     } else {
@@ -935,6 +1060,39 @@ function triggerPower() {
     if (boss && Math.abs(boss.x - player.x) < 11) {
       damageBoss(3);
     }
+  }
+}
+
+function hitMysteryBlock(mb) {
+  if (!mb || mb.used) return;
+  mb.used = true;
+  mb.bounceTimer = 0.22;
+  if (mb.mesh && mb.mesh.userData && mb.mesh.userData.box) {
+    mb.mesh.userData.box.material = mb.mesh.userData.usedMat;
+  }
+
+  const dropPower = mb.reward === 'POWER' || (mb.reward === 'AUTO' && Math.random() < 0.4);
+  if (dropPower) {
+    const pKind = POWERS[powerSpawnIdx % POWERS.length];
+    powerSpawnIdx++;
+    spawnPowerPickup(mb.x, mb.y + 0.72, pKind);
+    sound.playChest();
+    showBanner('MYSTERY POWER: ' + pKind + '!');
+    spawnParticles(mb.x, mb.y + 0.8, POWER_COLORS[pKind] || 0xfacc15, 14, 5);
+  } else {
+    const coinMesh = createCoinMesh();
+    coinMesh.position.set(mb.x, mb.y + 0.75, 0);
+    scene.add(coinMesh);
+    floatingCoins.push({
+      mesh: coinMesh,
+      x: mb.x,
+      y: mb.y + 0.75,
+      vy: 6.5,
+      life: 0.55
+    });
+    gameState.score += 100;
+    sound._tone(988, 1319, 0.08, 'square', 0.14);
+    spawnParticles(mb.x, mb.y + 0.8, 0xfacc15, 10, 4);
   }
 }
 
@@ -1163,7 +1321,7 @@ function loop(now) {
     if (Math.abs(player.vx) < 0.1) player.vx = 0;
   }
 
-  // Vertical movement & gravity
+  // Vertical movement & gravity (~26 for tight Mario-style jump)
   if (player.climbing) {
     if (input.up) {
       player.vy = 6.4;
@@ -1173,7 +1331,7 @@ function loop(now) {
       player.vy = 0;
     }
   } else {
-    player.vy -= 25 * dt;
+    player.vy -= 26 * dt;
   }
 
   const prevX = player.x;
@@ -1188,7 +1346,7 @@ function loop(now) {
     player.x = Math.max(-8, player.x);
   }
 
-  // Platform collisions
+  // Platform, Pipe & Mystery Block collisions
   player.grounded = false;
   for (const p of platforms) {
     if (player.x + 0.35 > p.left && player.x - 0.35 < p.right) {
@@ -1198,9 +1356,12 @@ function loop(now) {
         player.grounded = true;
         player.climbing = false;
         player.jumpsLeft = 2;
-      } else if (player.vy > 0 && prevY + 1.6 <= p.bottom + 0.15 && player.y + 1.6 > p.bottom) {
+      } else if (player.vy > 0 && prevY + 1.6 <= p.bottom + 0.2 && player.y + 1.6 > p.bottom) {
         player.y = p.bottom - 1.6;
         player.vy = 0;
+        if (p.mysteryRef) {
+          hitMysteryBlock(p.mysteryRef);
+        }
       } else if (player.y < p.top - 0.08 && player.y + 1.6 > p.bottom) {
         if (prevX <= p.x && player.x + 0.35 > p.left) {
           player.x = p.left - 0.35;
@@ -1208,6 +1369,28 @@ function loop(now) {
           player.x = p.right + 0.35;
         }
       }
+    }
+  }
+
+  // Animate hit mystery blocks & popping coins
+  for (const mb of mysteryBlocks) {
+    if (mb.bounceTimer > 0) {
+      mb.bounceTimer -= dt;
+      mb.mesh.position.y = mb.baseY + Math.sin((mb.bounceTimer / 0.22) * Math.PI) * 0.28;
+    } else {
+      mb.mesh.position.y = mb.baseY;
+    }
+  }
+  for (let i = floatingCoins.length - 1; i >= 0; i--) {
+    const fc = floatingCoins[i];
+    fc.life -= dt;
+    fc.vy -= 14 * dt;
+    fc.y += fc.vy * dt;
+    fc.mesh.position.set(fc.x, fc.y, 0);
+    fc.mesh.rotation.y += dt * 10;
+    if (fc.life <= 0) {
+      scene.remove(fc.mesh);
+      floatingCoins.splice(i, 1);
     }
   }
 
@@ -1245,7 +1428,7 @@ function loop(now) {
     }
   }
 
-  // Power-Up Pickups (3 power types placed in level)
+  // Power-Up Pickups
   for (const pk of powerPickups) {
     if (!pk.collected) {
       pk.mesh.userData.orb.rotation.y += dt * 2.4;
@@ -1296,21 +1479,44 @@ function loop(now) {
     }
   }
 
-  // Enemies update (blocked by walls/pillars + enemy shooting)
+  // Enemies update (fast patrol between pipes & brick platforms, Sher charge, Monkey hop, Pipe-Guard & Snake shooting)
   for (let i = enemies.length - 1; i >= 0; i--) {
     const en = enemies[i];
     const prevEnX = en.x;
 
     if (en.kind === 'wisp') {
       en.x += en.vx * dt;
-      en.y = en.baseY + Math.sin(time * 3 + en.baseX) * 0.5;
+      en.y = en.baseY + Math.sin(time * 3.5 + en.baseX) * 0.55;
       if (Math.abs(en.x - en.baseX) > en.range) en.vx *= -1;
-      en.mesh.rotation.y += dt * 2;
+      en.mesh.rotation.y += dt * 2.4;
     } else {
-      en.x += en.vx * dt;
+      // Sher charges faster when player is nearby on same level
+      let moveVx = en.vx;
+      if (en.kind === 'sher' && Math.abs(player.x - en.x) < 9 && Math.abs(player.y - en.y) < 1.6) {
+        const dir = player.x < en.x ? -1 : 1;
+        moveVx = dir * en.speed * 1.45;
+        en.vx = dir * en.speed;
+      }
+
+      en.x += moveVx * dt;
       if (Math.abs(en.x - en.baseX) > en.range) en.vx *= -1;
 
-      // Wall/Pillar collision for enemies
+      // Monkey periodic hop
+      if (en.kind === 'monkey') {
+        en.hopTimer -= dt;
+        if (en.hopTimer <= 0 && en.y <= en.baseY + 0.05) {
+          en.vy = 6.2;
+          en.hopTimer = 1.2 + Math.random() * 1.2;
+        }
+        en.vy -= 20 * dt;
+        en.y += en.vy * dt;
+        if (en.y <= en.baseY) {
+          en.y = en.baseY;
+          en.vy = 0;
+        }
+      }
+
+      // Pipe/Wall/Brick collision for enemies
       for (const p of platforms) {
         if (p.top > en.y + 0.25 && p.bottom < en.y + 1.2) {
           if (en.x + 0.55 > p.left && en.x - 0.55 < p.right) {
@@ -1324,16 +1530,16 @@ function loop(now) {
       en.mesh.rotation.y = en.vx < 0 ? 0 : Math.PI;
       if (en.kind === 'snake' && en.mesh.userData.segments) {
         en.mesh.userData.segments.forEach((seg, idx) => {
-          seg.position.z = Math.sin(time * 8 + idx * 0.9) * 0.14;
+          seg.position.z = Math.sin(time * 9 + idx * 0.9) * 0.14;
         });
       }
     }
 
-    // Monkey & Snake shoot enemy bullets when player is nearby
-    if ((en.kind === 'monkey' || en.kind === 'snake') && Math.abs(player.x - en.x) < 12) {
+    // Monkey, Snake & Pipe Guard shoot fast enemy projectiles when player is nearby
+    if ((en.kind === 'monkey' || en.kind === 'snake' || en.kind === 'pipe_guard') && Math.abs(player.x - en.x) < 12) {
       en.shootTimer -= dt;
       if (en.shootTimer <= 0) {
-        en.shootTimer = 2.4 + Math.random() * 1.4;
+        en.shootTimer = 1.35 + Math.random() * 1.0;
         const dir = player.x < en.x ? -1 : 1;
         const bMesh = createBulletMesh(true);
         const bx = en.x + dir * 0.7;
@@ -1345,7 +1551,7 @@ function loop(now) {
           mesh: bMesh,
           x: bx,
           y: by,
-          vx: dir * 11,
+          vx: dir * 13,
           vy: 0,
           life: 2.2
         });
@@ -1405,7 +1611,7 @@ function loop(now) {
     }
   }
 
-  // Projectiles update (ALL bullets blocked by walls/pillars)
+  // Projectiles update (ALL bullets blocked by pipes/walls/brick platforms)
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const pr = projectiles[i];
     pr.life -= dt;
@@ -1415,7 +1621,6 @@ function loop(now) {
 
     let remove = pr.life <= 0;
 
-    // Block both hero & enemy bullets with walls/pillars/platforms
     if (!remove) {
       for (const p of platforms) {
         if (pr.x + 0.16 > p.left && pr.x - 0.16 < p.right && pr.y + 0.16 > p.bottom && pr.y - 0.16 < p.top) {
@@ -1498,3 +1703,4 @@ function loop(now) {
 }
 
 requestAnimationFrame(loop);
+
