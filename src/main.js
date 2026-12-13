@@ -474,7 +474,7 @@ const player = {
   grounded: false,
   crouching: false,
   climbing: false,
-  jumpsLeft: 1,
+  jumpsLeft: 2,
   invuln: 0,
   attackTimer: 0,
   attackCooldown: 0,
@@ -540,6 +540,7 @@ function resetWorld() {
   player.grounded = false;
   player.crouching = false;
   player.climbing = false;
+  player.jumpsLeft = 2;
   player.invuln = 0;
   player.attackTimer = 0;
   player.attackCooldown = 0;
@@ -637,24 +638,51 @@ window.addEventListener('keyup', (e) => {
 function bindBtn(selector, action) {
   const el = document.querySelector(selector);
   if (!el) return;
-  const onDown = (e) => {
-    e.preventDefault();
+  let lastTouch = 0;
+  const press = () => {
+    el.classList.add('active');
+    if (action === 'jump') {
+      if (!input[action]) triggerJump();
+    } else if (action === 'attack') {
+      triggerAttack();
+    } else if (action === 'shoot') {
+      triggerShoot();
+    } else if (action === 'power') {
+      triggerPower();
+    }
     input[action] = true;
-    if (action === 'jump') triggerJump();
-    if (action === 'attack') triggerAttack();
-    if (action === 'shoot') triggerShoot();
-    if (action === 'power') triggerPower();
   };
-  const onUp = (e) => {
-    e.preventDefault();
+  const release = () => {
     input[action] = false;
+    el.classList.remove('active');
   };
-  el.addEventListener('touchstart', onDown, { passive: false });
-  el.addEventListener('touchend', onUp, { passive: false });
-  el.addEventListener('touchcancel', onUp, { passive: false });
-  el.addEventListener('mousedown', onDown);
-  el.addEventListener('mouseup', onUp);
-  el.addEventListener('mouseleave', onUp);
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    lastTouch = Date.now();
+    press();
+  }, { passive: false });
+  el.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    lastTouch = Date.now();
+    if (e.targetTouches && e.targetTouches.length > 0) return;
+    release();
+  }, { passive: false });
+  el.addEventListener('touchcancel', (e) => {
+    e.preventDefault();
+    if (e.targetTouches && e.targetTouches.length > 0) return;
+    release();
+  }, { passive: false });
+  el.addEventListener('mousedown', (e) => {
+    if (Date.now() - lastTouch < 500) return;
+    e.preventDefault();
+    press();
+  });
+  el.addEventListener('mouseup', (e) => {
+    if (Date.now() - lastTouch < 500) return;
+    e.preventDefault();
+    release();
+  });
+  el.addEventListener('mouseleave', release);
 }
 
 bindBtn('[data-action="left"]', 'left');
@@ -670,7 +698,7 @@ function triggerJump() {
   if (!gameState.running || gameState.paused) return;
   if (player.climbing) return;
   if (player.grounded || player.jumpsLeft > 0) {
-    player.vy = player.activePower === 'DOUBLE_JUMP' ? 12.6 : 11.4;
+    player.vy = player.activePower === 'DOUBLE_JUMP' ? 14.2 : 13.0;
     if (!player.grounded) {
       spawnParticles(player.x, player.y, 0xa855f7, 8, 3);
     }
@@ -969,7 +997,7 @@ function loop(now) {
       player.vy = 0;
     }
   } else {
-    player.vy -= 28 * dt;
+    player.vy -= 25 * dt;
   }
 
   const prevX = player.x;
@@ -988,21 +1016,24 @@ function loop(now) {
   player.grounded = false;
   for (const p of platforms) {
     if (player.x + 0.35 > p.left && player.x - 0.35 < p.right) {
-      if (player.vy <= 0 && prevY >= p.top - 0.15 && player.y <= p.top) {
+      if (player.vy <= 0 && prevY >= p.top - 0.2 && player.y <= p.top) {
         player.y = p.top;
         player.vy = 0;
         player.grounded = true;
-        player.jumpsLeft = player.activePower === 'DOUBLE_JUMP' ? 2 : 1;
-      } else if (player.y + 0.3 < p.top && player.y + 1.5 > p.bottom) {
+        player.jumpsLeft = player.activePower === 'DOUBLE_JUMP' ? 3 : 2;
+      } else if (player.vy > 0 && prevY + 1.6 <= p.bottom + 0.15 && player.y + 1.6 > p.bottom) {
+        player.y = p.bottom - 1.6;
+        player.vy = 0;
+      } else if (player.y < p.top - 0.08 && player.y + 1.6 > p.bottom) {
         // Horizontal wall impact
-        if (prevX + 0.35 <= p.left + 0.1 && player.x + 0.35 > p.left) {
+        if (prevX <= p.x && player.x + 0.35 > p.left) {
           player.x = p.left - 0.35;
           if (player.wallChargeCooldown <= 0) {
             player.wallChargeCooldown = 0.8;
             addPowerCharge(15, player.x, player.y + 0.8);
             spawnParticles(player.x, player.y + 0.8, 0xfbbf24, 8, 4);
           }
-        } else if (prevX - 0.35 >= p.right - 0.1 && player.x - 0.35 < p.right) {
+        } else if (prevX > p.x && player.x - 0.35 < p.right) {
           player.x = p.right + 0.35;
           if (player.wallChargeCooldown <= 0) {
             player.wallChargeCooldown = 0.8;
