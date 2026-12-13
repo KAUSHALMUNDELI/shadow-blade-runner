@@ -60,6 +60,9 @@ jobs:
             cat android/variables.gradle
           fi
           chmod +x android/gradlew
+          if ! grep -q "androidx.activity:activity" android/app/build.gradle; then
+            printf '\ndependencies {\n    implementation "androidx.activity:activity:$androidxActivityVersion"\n}\n' >> android/app/build.gradle
+            fi
 
       - name: Build Release APK
         run: |
