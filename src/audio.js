@@ -5,7 +5,7 @@ class SoundEngine {
     this.muted = false;
   }
 
-  _ensureCtx() {
+  _ensureCtx() { try {
     if (this.muted) return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -14,7 +14,7 @@ class SoundEngine {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    return this.ctx;
+    return this.ctx; } catch { return null; }
   }
 
   setMuted(m) {
