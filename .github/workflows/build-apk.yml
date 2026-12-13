@@ -53,6 +53,7 @@ jobs:
           sed -i 's/versionName "[^"]*"/versionName "1.0.${{ github.run_number }}"/' android/app/build.gradle
           if [ -f android/variables.gradle ]; then
             sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 21/' android/variables.gradle
+            sed -i "s/androidxActivityVersion = '[^']*'/androidxActivityVersion = '1.9.3'/" android/variables.gradle
             sed -i "s/androidxAppCompatVersion = '[^']*'/androidxAppCompatVersion = '1.7.0'/" android/variables.gradle
             sed -i "s/androidxWebkitVersion = '[^']*'/androidxWebkitVersion = '1.12.1'/" android/variables.gradle
             sed -i "s/androidxCoreVersion = '[^']*'/androidxCoreVersion = '1.15.0'/" android/variables.gradle
