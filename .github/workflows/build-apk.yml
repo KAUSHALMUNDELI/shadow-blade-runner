@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,12 +16,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '20'
 
-      - name: Setup JDK 21
+      - name: Install dependencies and build web assets
+        run: |
+          npm install
+          npm run build
+
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           java-version: '21'
@@ -26,22 +34,16 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
 
-      - name: Install dependencies and build web assets
+      - name: Sync Capacitor Android
         run: |
-          npm install
-          npm run build
+          npx cap sync android || (npm install @capacitor/android && npx cap add android && npx cap sync android)
 
-      - name: Sync Capacitor Android project
+      - name: Copy icon and splash resources if available
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-            # Ensure landscape orientation and fullscreen in AndroidManifest.xml
-            sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
+          if [ -d "resources" ]; then
+            echo "Resources directory found"
           fi
-          npx cap sync android
 
       - name: Patch Gradle and MainActivity for fullscreen
         run: |
@@ -90,7 +92,8 @@ jobs:
             cp "$AAB_FILE" release-output/ShadowBladeRunner-release.aab
           fi
 
-          # Also build a debug APK directly so it's immediately installable
+      - name: Build Debug APK (for easy direct installation)
+        run: |
           cd android
           ./gradlew assembleDebug
           cd ..
@@ -99,26 +102,28 @@ jobs:
             cp "$DEBUG_APK" release-output/ShadowBladeRunner-debug.apk
           fi
 
-      - name: Upload Build Artifacts
+      - name: Upload APK and AAB Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: shadow-blade-runner-android
+          name: ShadowBladeRunner-Android-Build
           path: release-output/
           retention-days: 30
 
-      - name: Create GitHub Release (on tag or manual dispatch)
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+      - name: Create or Update GitHub Release
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Shadow Blade Runner v1.0.${{ github.run_number }}
+          tag_name: latest-build
+          name: Shadow Blade Runner (Latest Build)
+          overwrite_files: true
+          make_latest: true
           files: |
             release-output/ShadowBladeRunner-release.apk
             release-output/ShadowBladeRunner-debug.apk
             release-output/ShadowBladeRunner-release.aab
           body: |
             Shadow Blade Runner Android Build (Run #${{ github.run_number }})
-            - Install `ShadowBladeRunner-debug.apk` or `ShadowBladeRunner-release.apk` on Android devices.
-            - `ShadowBladeRunner-release.aab` is ready for Google Play Console upload (sign with your own release keystore before publishing).
+            - Install `ShadowBladeRunner-debug.apk` or `ShadowBladeRunner-release.apk` directly on an Android device
+            - `ShadowBladeRunner-release.aab` is ready for Google Play Console upload
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
