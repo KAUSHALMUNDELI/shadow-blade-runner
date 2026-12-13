@@ -46,69 +46,60 @@ jobs:
 
       - name: Configure Android App Name, Package and Version
         run: |
-          cat > android/app/src/main/res/values/strings.xml << 'EOF'
-          <?xml version='1.0' encoding='utf-8'?>
-          <resources>
-              <string name="app_name">Shadow Blade Runner</string>
-              <string name="title_activity_main">Shadow Blade Runner</string>
-              <string name="package_name">com.mundeli.shadowbladerunner</string>
-              <string name="custom_url_scheme">com.mundeli.shadowbladerunner</string>
-          </resources>
-          EOF
-
+          sed -i "s/<string name=\"app_name\">.*<\/string>/<string name=\"app_name\">Shadow Blade Runner<\/string>/" android/app/src/main/res/values/strings.xml
+          sed -i "s/<string name=\"title_activity_main\">.*<\/string>/<string name=\"title_activity_main\">Shadow Blade Runner<\/string>/" android/app/src/main/res/values/strings.xml
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
           sed -i 's/versionName "[^"]*"/versionName "1.0.${{ github.run_number }}"/' android/app/build.gradle
+          if [ -f android/variables.gradle ]; then
+            sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 21/' android/variables.gradle
+          fi
+          sed -i 's/minSdkVersion [0-9]*/minSdkVersion 21/' android/app/build.gradle || true
+          grep -n "minSdk" android/variables.gradle android/app/build.gradle || true
           chmod +x android/gradlew
 
       - name: Build Release APK
         run: |
           cd android
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon
 
       - name: Zipalign and Sign APK
         run: |
-          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          echo "Found unsigned APK: $UNSIGNED_APK"
-          if [ -z "$UNSIGNED_APK" ]; then
-            echo "No release APK found!"
-            exit 1
-          fi
-
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           echo "Using build-tools: $BUILD_TOOLS"
-
-          keytool -genkeypair -v \
-            -keystore release.keystore \
-            -alias shadowblade \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass android \
-            -keypass android \
-            -dname "CN=Shadow Blade Runner, OU=Mobile, O=Mundeli, L=Pune, ST=MH, C=IN"
-
-          "$BUILD_TOOLS/zipalign" -p -f -v 4 "$UNSIGNED_APK" aligned.apk
-
+          
+          # Generate a release keystore if not exists
+          keytool -genkey -v -keystore release.keystore -alias shadowbladerunner \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass shadowbladerunner123 -keypass shadowbladerunner123 \
+            -dname "CN=Shadow Blade Runner, OU=Mobile, O=Mundeli, L=Unknown, ST=Unknown, C=US"
+          
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "Found APK: $UNSIGNED_APK"
+          
           FINAL_APK="ShadowBladeRunner-v${{ github.run_number }}.apk"
+          
+          # Zipalign first, then sign with apksigner
+          "$BUILD_TOOLS/zipalign" -p -f -v 4 "$UNSIGNED_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks release.keystore \
-            --ks-key-alias shadowblade \
-            --ks-pass pass:android \
-            --key-pass pass:android \
+            --ks-key-alias shadowbladerunner \
+            --ks-pass pass:shadowbladerunner123 \
+            --key-pass pass:shadowbladerunner123 \
+            --min-sdk-version 21 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$FINAL_APK" \
             aligned.apk
-
+          
+          echo "Verifying APK..."
           "$BUILD_TOOLS/zipalign" -c -v 4 "$FINAL_APK"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$FINAL_APK"
-          ls -lh "$FINAL_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 21 "$FINAL_APK"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowBladeRunner-v${{ github.run_number }}.apk
+          name: ShadowBladeRunner-v${{ github.run_number }}
           path: ShadowBladeRunner-v${{ github.run_number }}.apk
 
       - name: Create GitHub Release
@@ -116,9 +107,5 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Shadow Blade Runner v1.0.${{ github.run_number }}
-          body: |
-            Automated Android APK build for Shadow Blade Runner (Run #${{ github.run_number }}).
-            - Signed & zipaligned release APK (`ShadowBladeRunner-v${{ github.run_number }}.apk`)
-            - Version: 1.0.${{ github.run_number }} (versionCode ${{ github.run_number }})
-            - Package: `com.mundeli.shadowbladerunner`
           files: ShadowBladeRunner-v${{ github.run_number }}.apk
+          generate_release_notes: true
