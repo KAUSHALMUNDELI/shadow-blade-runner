@@ -89,21 +89,40 @@ const STAGES = [
 
 // DOM Elements
 const canvas = document.getElementById('game-canvas');
-const hud = document.getElementById('hud');
-const touchControls = document.getElementById('touch-controls');
-const titleScreen = document.getElementById('title-screen');
-const pauseScreen = document.getElementById('pause-screen');
-const gameoverScreen = document.getElementById('gameover-screen');
+const overlay = document.getElementById('overlay');
+const modalTitle = document.getElementById('modal-title');
+const modalSub = document.getElementById('modal-sub');
+const btnStart = document.getElementById('btn-start');
+const btnResume = document.getElementById('btn-resume');
 
-const hpBar = document.getElementById('hp-bar');
-const hpText = document.getElementById('hp-text');
-const scoreText = document.getElementById('score-text');
-const distText = document.getElementById('dist-text');
-const powerBadge = document.getElementById('power-badge');
-const powerNameEl = document.getElementById('power-name');
-const powerTimerEl = document.getElementById('power-timer');
-const bossHud = document.getElementById('boss-hud');
-const bossBar = document.getElementById('boss-bar');
+const hudZone = document.getElementById('hud-zone');
+const hudScore = document.getElementById('hud-score');
+const hudDist = document.getElementById('hud-dist');
+const hudLives = document.getElementById('hud-lives');
+const hudPower = document.getElementById('hud-power');
+const hudBest = document.getElementById('hud-best');
+
+const btnGfx = document.getElementById('btn-gfx');
+const btnMute = document.getElementById('btn-mute');
+const btnPause = document.getElementById('btn-pause');
+
+const bossBarWrap = document.getElementById('boss-bar-wrap');
+const bossNameEl = document.getElementById('boss-name');
+const bossHpFill = document.getElementById('boss-hp-fill');
+const bannerMsg = document.getElementById('banner-msg');
+
+let bestDist = 0;
+try { bestDist = Number(localStorage.getItem('sbr_best_dist') || 0); } catch {}
+let highGfx = true;
+let bannerTimer = null;
+
+function showBanner(text) {
+  if (!bannerMsg) return;
+  bannerMsg.textContent = text;
+  bannerMsg.classList.add('show');
+  if (bannerTimer) clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => bannerMsg.classList.remove('show'), 2200);
+}
 
 // Three.js Renderer, Scene & Camera
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -348,8 +367,10 @@ function spawnBoss(arenaX = 485, stage = 1) {
     hitFlash: 0,
     arenaX
   };
-  bossHud.classList.remove('hidden');
-  bossBar.style.width = '100%';
+  if (bossNameEl) bossNameEl.textContent = stage > 1 ? 'ELDER GOLEM - GUARDIAN OF THE CORE' : 'SYLVAN GOLEM - GUARDIAN OF CANOPY';
+  if (bossBarWrap) bossBarWrap.style.display = 'block';
+  if (bossHpFill) bossHpFill.style.width = '100%';
+  showBanner('BOSS APPROACHES!');
 }
 
 function spawnParticles(x, y, color, count = 10, speed = 4) {
@@ -503,7 +524,7 @@ function resetWorld() {
   projectiles.length = 0;
   particles.length = 0;
   boss = null;
-  bossHud.classList.add('hidden');
+  if (bossBarWrap) bossBarWrap.style.display = 'none';
 
   generatedUntilX = 0;
   nextBossX = 485;
@@ -541,22 +562,25 @@ function resetWorld() {
 }
 
 function updateHUD() {
-  hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
-  hpText.textContent = `${player.hp}/${player.maxHp}`;
-  scoreText.textContent = String(gameState.score);
   const s = STAGES[Math.min(gameState.stage, STAGES.length - 1)];
-  distText.textContent = `${Math.floor(gameState.maxDist)}m • ${s.name}`;
-
-  if (player.activePower && player.powerTimer > 0) {
-    powerBadge.classList.remove('hidden');
-    powerNameEl.textContent = `${player.activePower} (${s.suit})`;
-    powerTimerEl.textContent = `${Math.ceil(player.powerTimer)}s`;
-  } else if (player.powerCharge > 0) {
-    powerBadge.classList.remove('hidden');
-    powerNameEl.textContent = `CHARGE ${player.powerCharge}%`;
-    powerTimerEl.textContent = s.suit;
-  } else {
-    powerBadge.classList.add('hidden');
+  if (hudZone) hudZone.textContent = 'Zone ' + (gameState.stage + 1) + ': ' + s.name + ' (' + s.suit + ')';
+  if (hudScore) hudScore.textContent = String(gameState.score);
+  const distM = Math.floor(gameState.maxDist);
+  if (hudDist) hudDist.textContent = distM + ' m';
+  if (distM > bestDist) {
+    bestDist = distM;
+    try { localStorage.setItem('sbr_best_dist', String(bestDist)); } catch {}
+  }
+  if (hudBest) hudBest.textContent = bestDist + ' m';
+  if (hudLives) hudLives.textContent = player.hp > 0 ? '❤️'.repeat(player.hp) : '💀';
+  if (hudPower) {
+    if (player.activePower && player.powerTimer > 0) {
+      hudPower.textContent = player.activePower + ' ' + Math.ceil(player.powerTimer) + 's';
+    } else if (player.powerCharge > 0) {
+      hudPower.textContent = 'CHG ' + player.powerCharge + '%';
+    } else {
+      hudPower.textContent = 'NONE';
+    }
   }
 }
 
@@ -567,7 +591,7 @@ function addPowerCharge(amount, px, py) {
     const chosen = POWERS[Math.floor(Math.random() * POWERS.length)];
     player.activePower = chosen;
     player.powerTimer = 15;
-    sound._tone?.(880, 0.14, 'triangle', 0.18);
+    sound.playChest();
     spawnParticles(px, py, POWER_COLORS[chosen] || 0x38bdf8, 16, 6);
   }
 }
@@ -652,7 +676,7 @@ function triggerJump() {
     }
     player.grounded = false;
     player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
-    sound.jump();
+    sound.playJump();
   }
 }
 
@@ -660,7 +684,7 @@ function triggerAttack() {
   if (!gameState.running || gameState.paused || player.attackCooldown > 0) return;
   player.attackTimer = 0.22;
   player.attackCooldown = 0.34;
-  sound.slash();
+  sound.playSlash();
 
   // Sword hitbox
   const hitX = player.x + player.facing * 1.15;
@@ -680,8 +704,7 @@ function triggerShoot() {
   if (!gameState.running || gameState.paused || player.shootCooldown > 0) return;
   player.shootCooldown = 0.24;
   player.shootTimer = 0.16;
-  sound._tone?.(740, 0.06, 'square', 0.12);
-  sound._tone?.(480, 0.09, 'sawtooth', 0.1);
+  sound._tone(740, 320, 0.06, 'square', 0.12);
 
   const mesh = createBulletMesh();
   const bx = player.x + player.facing * 0.75;
@@ -722,9 +745,9 @@ function triggerPower() {
       vy: 0,
       life: 1.5
     });
-    sound.powerPickup();
+    sound.playChest();
   } else if (player.activePower === 'LIGHTNING') {
-    sound.powerPickup();
+    sound.playChest();
     spawnParticles(player.x, player.y + 1.5, 0xfacc15, 22, 8);
     for (let i = enemies.length - 1; i >= 0; i--) {
       if (Math.abs(enemies[i].x - player.x) < 9) {
@@ -741,7 +764,7 @@ function damageEnemy(idx, dmg) {
   const en = enemies[idx];
   en.hp -= dmg;
   en.hitFlash = 0.18;
-  sound.hit();
+  sound.playEnemyHit();
   spawnParticles(en.x, en.y + 0.6, 0xf43f5e, 10, 4);
   if (en.hp <= 0) {
     gameState.score += en.scoreVal || 80;
@@ -755,17 +778,17 @@ function damageBoss(dmg) {
   if (!boss) return;
   boss.hp -= dmg;
   boss.hitFlash = 0.2;
-  sound.hit();
+  sound.playEnemyHit();
   spawnParticles(boss.x, boss.y + 1.8, 0x34d399, 14, 5);
-  bossBar.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+  if (bossHpFill) bossHpFill.style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
   if (boss.hp <= 0) {
     gameState.score += 1000;
     addPowerCharge(50, boss.x, boss.y + 2);
     spawnParticles(boss.x, boss.y + 2, 0xfbbf24, 40, 9);
     worldGroup.remove(boss.mesh);
     boss = null;
-    bossHud.classList.add('hidden');
-    sound.victory();
+    if (bossBarWrap) bossBarWrap.style.display = 'none';
+    sound.playVictory();
   }
 }
 
@@ -776,14 +799,14 @@ function damagePlayer(amount = 1) {
     player.powerTimer = 0;
     player.invuln = 1.0;
     spawnParticles(player.x, player.y + 1, 0x22d3ee, 18, 6);
-    sound.hit();
+    sound.playEnemyHit();
     updateHUD();
     return;
   }
   player.hp -= amount;
   player.invuln = 1.2;
   player.vy = 6.5;
-  sound.hurt();
+  sound.playHit();
   spawnParticles(player.x, player.y + 1, 0xef4444, 14, 5);
   updateHUD();
   if (player.hp <= 0) {
@@ -792,57 +815,82 @@ function damagePlayer(amount = 1) {
 }
 
 // UI Buttons
-document.getElementById('btn-start').addEventListener('click', () => {
-  sound.init();
-  titleScreen.classList.add('hidden');
-  hud.classList.remove('hidden');
-  touchControls.classList.remove('hidden');
+function startGame() {
+  sound._ensureCtx();
+  if (overlay) overlay.classList.add('hidden');
+  if (btnResume) btnResume.style.display = 'none';
   resetWorld();
   gameState.running = true;
   gameState.paused = false;
-});
+  showBanner('ZONE 1: SHRINE GROVE');
+}
 
-document.getElementById('btn-pause').addEventListener('click', togglePause);
-document.getElementById('btn-resume').addEventListener('click', togglePause);
-
-document.getElementById('btn-restart').addEventListener('click', () => {
-  pauseScreen.classList.add('hidden');
-  resetWorld();
-  gameState.paused = false;
-  gameState.running = true;
-});
-
-document.getElementById('btn-retry').addEventListener('click', () => {
-  gameoverScreen.classList.add('hidden');
-  resetWorld();
-  gameState.running = true;
-  gameState.paused = false;
-});
-
-document.getElementById('btn-home').addEventListener('click', () => {
-  gameoverScreen.classList.add('hidden');
-  hud.classList.add('hidden');
-  touchControls.classList.add('hidden');
-  titleScreen.classList.remove('hidden');
-  gameState.running = false;
-});
+if (btnStart) {
+  btnStart.addEventListener('click', startGame);
+  btnStart.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    startGame();
+  }, { passive: false });
+}
 
 function togglePause() {
+  if (!gameState.running) return;
   gameState.paused = !gameState.paused;
-  pauseScreen.classList.toggle('hidden', !gameState.paused);
+  if (gameState.paused) {
+    if (modalTitle) modalTitle.textContent = 'PAUSED';
+    if (modalSub) modalSub.textContent = 'Distance: ' + Math.floor(gameState.maxDist) + ' m · Score: ' + gameState.score;
+    if (btnStart) btnStart.textContent = 'RESTART';
+    if (btnResume) btnResume.style.display = 'inline-block';
+    if (overlay) overlay.classList.remove('hidden');
+  } else {
+    if (overlay) overlay.classList.add('hidden');
+    if (btnResume) btnResume.style.display = 'none';
+  }
+}
+
+if (btnPause) btnPause.addEventListener('click', togglePause);
+if (btnResume) {
+  btnResume.addEventListener('click', () => {
+    if (gameState.paused) togglePause();
+  });
+  btnResume.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    if (gameState.paused) togglePause();
+  }, { passive: false });
+}
+
+if (btnMute) {
+  btnMute.addEventListener('click', () => {
+    const nextMuted = !sound.isMuted();
+    sound.setMuted(nextMuted);
+    btnMute.textContent = nextMuted ? 'SFX: OFF' : 'SFX: ON';
+  });
+}
+
+if (btnGfx) {
+  btnGfx.addEventListener('click', () => {
+    highGfx = !highGfx;
+    renderer.shadowMap.enabled = highGfx;
+    renderer.setPixelRatio(highGfx ? Math.min(window.devicePixelRatio, 2) : 1);
+    btnGfx.textContent = highGfx ? 'GFX: HIGH' : 'GFX: LOW';
+  });
 }
 
 function endGame(victory) {
   gameState.running = false;
-  document.getElementById('gameover-title').textContent = victory ? 'FOREST SAVED!' : 'FALLEN IN BATTLE';
-  document.getElementById('gameover-sub').textContent = victory
-    ? `You defeated the Sylvan Golem & reached ${Math.floor(gameState.maxDist)}m!`
-    : 'Aric will rise again from the shadows.';
-  document.getElementById('final-score').textContent = String(gameState.score);
-  document.getElementById('final-dist').textContent = `${Math.floor(gameState.maxDist)}m`;
-  gameoverScreen.classList.remove('hidden');
-  if (victory) sound.victory();
+  if (modalTitle) modalTitle.textContent = victory ? 'FOREST SAVED!' : 'FALLEN IN BATTLE';
+  if (modalSub) {
+    modalSub.innerHTML = victory
+      ? 'You defeated the Sylvan Golem &amp; reached <b>' + Math.floor(gameState.maxDist) + ' m</b>! Score: <b>' + gameState.score + '</b>'
+      : 'Distance: <b>' + Math.floor(gameState.maxDist) + ' m</b> · Score: <b>' + gameState.score + '</b><br/>Aric will rise again from the shadows.';
+  }
+  if (btnStart) btnStart.textContent = 'PLAY AGAIN';
+  if (btnResume) btnResume.style.display = 'none';
+  if (overlay) overlay.classList.remove('hidden');
+  if (victory) sound.playVictory();
 }
+
+updateHUD();
 
 // Main 60 FPS Loop
 let lastTime = performance.now();
@@ -985,7 +1033,7 @@ function loop(now) {
   if (newStage !== gameState.stage) {
     gameState.stage = newStage;
     applyStageTheme(newStage);
-    sound.powerPickup();
+    sound.playChest();
     spawnParticles(player.x, player.y + 1.2, 0xfbbf24, 24, 7);
   }
 
@@ -1014,7 +1062,7 @@ function loop(now) {
         player.activePower = chosen;
         player.powerTimer = 15;
         gameState.score += 150;
-        sound.powerPickup();
+        sound.playChest();
         spawnParticles(c.x, c.y + 1, POWER_COLORS[chosen], 18, 6);
       }
     }
@@ -1029,7 +1077,7 @@ function loop(now) {
       player.checkpointX = cp.x;
       player.checkpointY = cp.y;
       player.hp = Math.min(player.maxHp, player.hp + 1);
-      sound.checkpoint();
+      sound.playCheckpoint();
       spawnParticles(cp.x, cp.y + 2, 0x22c55e, 15, 5);
     }
   }
