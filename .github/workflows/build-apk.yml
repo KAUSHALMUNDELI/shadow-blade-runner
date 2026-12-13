@@ -45,100 +45,80 @@ jobs:
 
       - name: Patch Gradle and MainActivity for fullscreen
         run: |
-          # Ensure compileSdk / targetSdk are modern (API 35)
+          # Ensure compileSdk / targetSdk are modern (API 37 / 35)
           if [ -f "android/variables.gradle" ]; then
-            sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 35/' android/variables.gradle
+            sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 37/' android/variables.gradle
             sed -i 's/targetSdkVersion = [0-9]*/targetSdkVersion = 35/' android/variables.gradle
           fi
-          # Add keystore release signing fallback if secrets are set
-          mkdir -p android/app/src/main/res/values
-          cat << 'EOF' > android/app/src/main/res/values/styles.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
-                  <item name="colorPrimary">@color/colorPrimary</item>
-                  <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-                  <item name="colorAccent">@color/colorAccent</item>
-              </style>
-              <style name="AppTheme.NoActionBarLaunch" parent="Theme.AppCompat.NoActionBar">
-                  <item name="android:background">@drawable/splash</item>
-              </style>
-          </resources>
-          EOF
 
       - name: Build Android APK and AAB
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "Signing secrets detected: building signed release APK and AAB"
-            ./gradlew assembleRelease bundleRelease
-            cd ..
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
-            UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-            if [ -z "$UNSIGNED_APK" ]; then
-              echo "No release APK found"
-              exit 1
-            fi
-            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -p -f 4 "$UNSIGNED_APK" aligned.apk
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
-              --ks release.keystore \
-              --ks-pass "pass:$KEYSTORE_PASSWORD" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --key-pass "pass:$KEY_PASSWORD" \
-              --out ShadowBladeRunner-release.apk \
-              aligned.apk
-            UNSIGNED_AAB=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
-            if [ -z "$UNSIGNED_AAB" ]; then
-              echo "No release AAB found"
-              exit 1
-            fi
-            cp "$UNSIGNED_AAB" ShadowBladeRunner-release.aab
-            jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
-              -keystore release.keystore \
-              -storepass "$KEYSTORE_PASSWORD" \
-              -keypass "$KEY_PASSWORD" \
-              ShadowBladeRunner-release.aab "$KEY_ALIAS"
-            rm -f release.keystore aligned.apk
-          else
-            echo "Signing secrets not configured: building debug APK for testing"
-            ./gradlew assembleDebug
-            cd ..
-            DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-            cp "$DEBUG_APK" ShadowBladeRunner-debug.apk
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Sign Release APK (Debug Keystore for Testing)
+        id: sign_apk
+        run: |
+          KEYSTORE_PATH="$HOME/.android/debug.keystore"
+          if [ ! -f "$KEYSTORE_PATH" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkey -v -keystore "$KEYSTORE_PATH" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Upload APK and AAB Artifacts
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "No release APK found!"
+            exit 1
+          fi
+
+          mkdir -p release-output
+          if [ -f "$ANDROID_HOME/build-tools/35.0.0/zipalign" ]; then
+            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -p -f 4 "$UNSIGNED_APK" aligned.apk
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$KEYSTORE_PATH" \
+              --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey \
+              --out release-output/ShadowBladeRunner-release.apk aligned.apk
+          else
+            cp "$UNSIGNED_APK" release-output/ShadowBladeRunner-release.apk
+          fi
+
+          AAB_FILE=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          if [ -n "$AAB_FILE" ]; then
+            cp "$AAB_FILE" release-output/ShadowBladeRunner-release.aab
+          fi
+
+          # Also build a debug APK directly so it's immediately installable
+          cd android
+          ./gradlew assembleDebug
+          cd ..
+          DEBUG_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -n "$DEBUG_APK" ]; then
+            cp "$DEBUG_APK" release-output/ShadowBladeRunner-debug.apk
+          fi
+
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowBladeRunner-Android
-          path: |
-            ShadowBladeRunner-*.apk
-            ShadowBladeRunner-*.aab
-          if-no-files-found: warn
+          name: shadow-blade-runner-android
+          path: release-output/
+          retention-days: 30
 
-      - name: Create or Update GitHub Release
-        if: github.ref == 'refs/heads/main'
+      - name: Create GitHub Release (on tag or manual dispatch)
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Shadow Blade Runner v1.0.${{ github.run_number }}
+          files: |
+            release-output/ShadowBladeRunner-release.apk
+            release-output/ShadowBladeRunner-debug.apk
+            release-output/ShadowBladeRunner-release.aab
+          body: |
+            Shadow Blade Runner Android Build (Run #${{ github.run_number }})
+            - Install `ShadowBladeRunner-debug.apk` or `ShadowBladeRunner-release.apk` on Android devices.
+            - `ShadowBladeRunner-release.aab` is ready for Google Play Console upload (sign with your own release keystore before publishing).
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          APK_FILE=$(ls ShadowBladeRunner-*.apk | head -n 1)
-          AAB_FILE=$(ls ShadowBladeRunner-*.aab 2>/dev/null | head -n 1)
-          TAG="v1.0.${{ github.run_number }}"
-          FILES=("$APK_FILE")
-          if [ -n "$AAB_FILE" ]; then
-            FILES+=("$AAB_FILE")
-          fi
-          if gh release view latest-build >/dev/null 2>&1; then
-            gh release upload latest-build "${FILES[@]}" --clobber
-          else
-            gh release create latest-build "${FILES[@]}" \
-              --title "Shadow Blade Runner - Latest Android Build" \
-              --notes "Automated Android APK and AAB build from commit ${{ github.sha }}" \
-              --prerelease
-          fi
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
