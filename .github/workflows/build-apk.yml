@@ -23,7 +23,8 @@ jobs:
 
       - name: Install dependencies and build web assets
         run: |
-          npm install
+          rm -f package-lock.json
+          npm install --no-package-lock
           npm run build
 
       - name: Set up JDK 21
