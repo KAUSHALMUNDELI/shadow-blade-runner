@@ -813,9 +813,9 @@ function damagePlayer(amount = 1) {
     endGame(false);
   }
 }
-
+let lastStartTap = 0;
 // UI Buttons
-function startGame() {
+function startGame() { const now = Date.now(); if (now - lastStartTap < 300) return; lastStartTap = now;
   sound._ensureCtx();
   if (overlay) overlay.classList.add('hidden');
   if (btnResume) btnResume.style.display = 'none';
@@ -830,7 +830,7 @@ if (btnStart) {
   btnStart.addEventListener('touchend', (e) => {
     e.preventDefault();
     startGame();
-  }, { passive: false });
+  }, { passive: false }); btnStart.addEventListener('pointerup', (e) => { e.preventDefault(); startGame(); });
 }
 
 function togglePause() {
