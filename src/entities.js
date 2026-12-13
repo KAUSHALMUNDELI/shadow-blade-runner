@@ -174,7 +174,6 @@ export function applyHeroStageSuit(hero, stageIdx) {
   if (!d || !d.armorMat) return;
   const suits = [
     {
-      // Stage 0: Spider-agile
       armor: 0x1d4ed8,
       trim: 0xef4444,
       tunic: 0xdc2626,
@@ -185,7 +184,6 @@ export function applyHeroStageSuit(hero, stageIdx) {
       scale: [1, 1, 1]
     },
     {
-      // Stage 1: Iron-armored
       armor: 0xb91c1c,
       trim: 0xfbbf24,
       tunic: 0xf59e0b,
@@ -196,7 +194,6 @@ export function applyHeroStageSuit(hero, stageIdx) {
       scale: [1.04, 1.04, 1.04]
     },
     {
-      // Stage 2: Hulk-titan
       armor: 0x15803d,
       trim: 0x86efac,
       tunic: 0x4c1d95,
@@ -204,10 +201,9 @@ export function applyHeroStageSuit(hero, stageIdx) {
       scarfEmissive: 0x166534,
       blade: 0x22c55e,
       bladeEmissive: 0x15803d,
-      scale: [1.16, 1.14, 1.16]
+      scale: [1.14, 1.12, 1.14]
     },
     {
-      // Stage 3+: Overdrive
       armor: 0x0f172a,
       trim: 0x38bdf8,
       tunic: 0xa855f7,
@@ -361,7 +357,7 @@ export function createCanopyWisp() {
 export function createBeastEnemy(kind) {
   const root = new THREE.Group();
   if (kind === 'sher') {
-    // Lion
+    // 3D Sher (Lion)
     const furMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 });
     const maneMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.62, 0.56), furMat);
@@ -369,15 +365,20 @@ export function createBeastEnemy(kind) {
     body.castShadow = true;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), furMat);
     head.position.set(-0.62, 0.9, 0);
-    const mane = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.14, 8, 14), maneMat);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.22), furMat);
+    snout.position.set(-0.88, 0.84, 0);
+    const mane = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 8, 14), maneMat);
     mane.position.set(-0.56, 0.9, 0);
     mane.rotation.y = Math.PI / 2;
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 6), furMat);
+    tail.position.set(0.68, 0.82, 0);
+    tail.rotation.z = -0.8;
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
     const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), eyeMat);
     e1.position.set(-0.88, 0.96, 0.14);
     const e2 = e1.clone();
     e2.position.z = -0.14;
-    root.add(body, head, mane, e1, e2);
+    root.add(body, head, snout, mane, tail, e1, e2);
     for (const lx of [-0.38, 0.38]) {
       for (const lz of [-0.18, 0.18]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.44, 0.16), furMat);
@@ -385,6 +386,38 @@ export function createBeastEnemy(kind) {
         root.add(leg);
       }
     }
+  } else if (kind === 'snake') {
+    // 3D Snake (Saanp)
+    const scaleMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4, metalness: 0.15 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+    const segments = [];
+    for (let i = 0; i < 6; i++) {
+      const r = 0.24 - i * 0.024;
+      const seg = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 10, 8),
+        i % 2 === 0 ? scaleMat : stripeMat
+      );
+      seg.position.set(-0.35 + i * 0.28, 0.25 + (i === 0 ? 0.42 : Math.sin(i) * 0.06), 0);
+      seg.castShadow = true;
+      root.add(seg);
+      segments.push(seg);
+    }
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.52), scaleMat);
+    hood.position.set(-0.42, 0.68, 0);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.32), scaleMat);
+    head.position.set(-0.56, 0.84, 0);
+    const tongue = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.03, 0.06),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    tongue.position.set(-0.84, 0.79, 0);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), eyeMat);
+    e1.position.set(-0.7, 0.9, 0.12);
+    const e2 = e1.clone();
+    e2.position.z = -0.12;
+    root.add(hood, head, tongue, e1, e2);
+    root.userData = { segments };
   } else if (kind === 'kutta') {
     // Hound
     const coatMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
@@ -412,84 +445,173 @@ export function createBeastEnemy(kind) {
       }
     }
   } else {
-    // Monkey / Ape
+    // 3D Bandar (Monkey)
     const furMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
     const faceMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 10, 10), furMat);
     body.scale.set(0.95, 1.15, 0.9);
-    body.position.y = 0.68;
+    body.position.y = 0.72;
     body.castShadow = true;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), furMat);
-    head.position.set(-0.15, 1.2, 0);
+    head.position.set(-0.15, 1.24, 0);
+    const ear1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), faceMat);
+    ear1.position.set(-0.08, 1.26, 0.26);
+    const ear2 = ear1.clone();
+    ear2.position.z = -0.26;
     const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), faceMat);
-    muzzle.position.set(-0.34, 1.16, 0);
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 6), furMat);
-    tail.position.set(0.42, 0.85, 0);
+    muzzle.position.set(-0.34, 1.2, 0);
+    const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.55, 6), furMat);
+    arm1.position.set(-0.22, 0.72, 0.36);
+    arm1.rotation.z = 0.55;
+    const arm2 = arm1.clone();
+    arm2.position.z = -0.36;
+    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.42, 6), furMat);
+    leg1.position.set(0, 0.22, 0.18);
+    const leg2 = leg1.clone();
+    leg2.position.z = -0.18;
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.85, 6), furMat);
+    tail.position.set(0.44, 0.92, 0);
     tail.rotation.z = -0.65;
     const eye = new THREE.Mesh(
       new THREE.SphereGeometry(0.05, 6, 6),
       new THREE.MeshBasicMaterial({ color: 0xfacc15 })
     );
-    eye.position.set(-0.36, 1.26, 0.1);
+    eye.position.set(-0.36, 1.3, 0.1);
     const eye2 = eye.clone();
     eye2.position.z = -0.1;
-    root.add(body, head, muzzle, tail, eye, eye2);
+    root.add(body, head, ear1, ear2, muzzle, arm1, arm2, leg1, leg2, tail, eye, eye2);
   }
   return root;
 }
 
-export function createBulletMesh() {
+export function createBulletMesh(isEnemy = false) {
   const grp = new THREE.Group();
   const core = new THREE.Mesh(
     new THREE.SphereGeometry(0.18, 10, 10),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    new THREE.MeshBasicMaterial({ color: isEnemy ? 0xef4444 : 0x38bdf8 })
   );
   const halo = new THREE.Mesh(
     new THREE.SphereGeometry(0.28, 10, 10),
-    new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45 })
+    new THREE.MeshBasicMaterial({
+      color: isEnemy ? 0xfca5a5 : 0xe0f2fe,
+      transparent: true,
+      opacity: 0.45
+    })
   );
   grp.add(core, halo);
   return grp;
 }
 
 export function createSylvanGolem() {
+  return createAnimalBoss(0);
+}
+
+export function createAnimalBoss(stageIdx = 0) {
   const root = new THREE.Group();
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
-  const mossMat = new THREE.MeshStandardMaterial({
-    color: 0x34d399,
-    emissive: 0x059669,
-    emissiveIntensity: 0.65
+  const themes = [
+    { body: 0xd97706, accent: 0x78350f, core: 0xfbbf24, eye: 0xef4444 }, // Maha Sher
+    { body: 0xe2e8f0, accent: 0x475569, core: 0x38bdf8, eye: 0x22d3ee }, // Him-Vanar (Snow Ape)
+    { body: 0x991b1b, accent: 0xf97316, core: 0xfacc15, eye: 0xfef08a }, // Agni Naag / Flame Beast
+    { body: 0x4c1d95, accent: 0xfbbf24, core: 0x22d3ee, eye: 0xf472b6 }  // Vajra Beast
+  ];
+  const t = themes[Math.min(Math.max(0, stageIdx), themes.length - 1)];
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: t.body, roughness: 0.55 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: t.accent, roughness: 0.65 });
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: t.core,
+    emissive: t.core,
+    emissiveIntensity: 0.85
   });
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.4, 1.5), rockMat);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.3, 1.7), bodyMat);
   torso.position.y = 2.0;
   torso.castShadow = true;
   root.add(torso);
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 1.0), rockMat);
-  head.position.y = 3.55;
+  const mane = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.38, 10, 18), accentMat);
+  mane.position.set(-0.75, 3.25, 0);
+  mane.rotation.y = Math.PI / 2;
+  root.add(mane);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.92, 14, 12), bodyMat);
+  head.position.set(-0.95, 3.3, 0);
+  head.castShadow = true;
   root.add(head);
 
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), mossMat);
-  core.position.set(-0.7, 2.1, 0);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.68), accentMat);
+  snout.position.set(-1.62, 3.1, 0);
+  root.add(snout);
+
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.75, 5), coreMat);
+  crown.position.set(-0.95, 4.35, 0);
+  root.add(crown);
+
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), coreMat);
+  core.position.set(-1.18, 2.1, 0);
   root.add(core);
 
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.9, 0.65), rockMat);
-  armL.position.set(-0.4, 1.85, 1.25);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.95, 0.68), bodyMat);
+  armL.position.set(-0.3, 1.75, 1.25);
   const armR = armL.clone();
   armR.position.z = -1.25;
   root.add(armL, armR);
 
-  const eyeL = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.18, 0.18),
-    new THREE.MeshBasicMaterial({ color: 0xf43f5e })
-  );
-  eyeL.position.set(-0.56, 3.6, 0.26);
+  for (const lx of [-0.65, 0.65]) {
+    for (const lz of [-0.55, 0.55]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.0, 0.52), accentMat);
+      leg.position.set(lx, 0.5, lz);
+      root.add(leg);
+    }
+  }
+
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.8, 8), accentMat);
+  tail.position.set(1.5, 2.1, 0);
+  tail.rotation.z = -0.75;
+  root.add(tail);
+
+  const eyeMat = new THREE.MeshBasicMaterial({ color: t.eye });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), eyeMat);
+  eyeL.position.set(-1.65, 3.55, 0.36);
   const eyeR = eyeL.clone();
-  eyeR.position.z = -0.26;
+  eyeR.position.z = -0.36;
   root.add(eyeL, eyeR);
 
-  root.userData = { core, armL, armR };
+  root.userData = { core, armL, armR, head };
+  return root;
+}
+
+export function createPowerPickup(kind = 'FIRE') {
+  const colors = {
+    FIRE: 0xf97316,
+    SHIELD: 0x22d3ee,
+    LIGHTNING: 0xfacc15,
+    ICE: 0x38bdf8
+  };
+  const col = colors[kind] || 0xf97316;
+  const root = new THREE.Group();
+
+  const orb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.38, 1),
+    new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: col,
+      emissiveIntensity: 0.9,
+      roughness: 0.2,
+      metalness: 0.4
+    })
+  );
+  orb.position.y = 0.7;
+  root.add(orb);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.58, 0.06, 8, 20),
+    new THREE.MeshBasicMaterial({ color: col })
+  );
+  ring.position.y = 0.7;
+  root.add(ring);
+
+  root.userData = { orb, ring };
   return root;
 }
 
