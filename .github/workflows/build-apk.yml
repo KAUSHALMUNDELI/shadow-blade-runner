@@ -53,7 +53,6 @@ jobs:
           if [ -f android/variables.gradle ]; then
             sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 21/' android/variables.gradle
           fi
-          sed -i 's/minSdkVersion [0-9]*/minSdkVersion 21/' android/app/build.gradle || true
           grep -n "minSdk" android/variables.gradle android/app/build.gradle || true
           chmod +x android/gradlew
 
